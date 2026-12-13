@@ -1,0 +1,6 @@
+{
+  "name": "Jalip Online Mart",
+  "description": "Jalip Online Mart — Beauty creams, cosmetics, baby care, hosiery, gift sets, tailoring laces, and general store essentials from Jalip Traders & Raja Lace, Main Bazaar, Toba.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

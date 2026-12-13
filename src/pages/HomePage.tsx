@@ -1,0 +1,99 @@
+import {ArrowRight} from 'lucide-react';
+import {useState} from 'react';
+import {Link} from 'react-router-dom';
+import {CategoryShowcase} from '../components/CategoryShowcase';
+import {DepartmentMarquee} from '../components/DepartmentMarquee';
+import {DocumentMeta} from '../components/DocumentMeta';
+import {HeroSlider} from '../components/HeroSlider';
+import {HomeContactSection} from '../components/HomeContactSection';
+import {ProductCard} from '../components/ProductCard';
+import {TestimonialsSlider} from '../components/TestimonialsSlider';
+import {CATEGORIES, CategoryId, PRODUCTS} from '../data/products';
+
+export function HomePage() {
+  const [selectedCategory, setSelectedCategory] = useState<CategoryId>('all');
+
+  const visibleProducts =
+    selectedCategory === 'all'
+      ? PRODUCTS.filter((p) => p.featured).slice(0, 8)
+      : PRODUCTS.filter((p) => p.category === selectedCategory);
+
+  return (
+    <div>
+      <DocumentMeta
+        title="Jalip Online Mart – Beauty, Cosmetics, Lace & General Store"
+        description="Shop authentic beauty creams, cosmetics, baby care, hosiery, gift sets, and tailoring laces from Jalip Traders & Raja Lace, Main Bazaar Toba."
+      />
+
+      {/* Full-Width Hero Banner Slider */}
+      <HeroSlider />
+
+      {/* Auto-Moving Department Marquee */}
+      <DepartmentMarquee />
+
+      {/* Shop by Category Section */}
+      <CategoryShowcase />
+
+      {/* Featured Collection (2-column mobile grid) */}
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#141A18]">
+              Featured Collection
+            </h2>
+          </div>
+
+          {/* Interactive Category Filter Tabs */}
+          <div
+            role="tablist"
+            aria-label="Filter featured products by category"
+            className="flex flex-wrap items-center gap-1.5 rounded-lg bg-[#EFEAE0] p-1.5"
+          >
+            {CATEGORIES.map((cat) => {
+              const active = selectedCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSelectedCategory(cat.id)}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-[#0B3B2E] text-[#FAF8F4] shadow-xs'
+                      : 'text-[#47544F] hover:text-[#141A18] hover:bg-white/60'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 2 products per row on mobile, 3 on tablet, 4 on desktop */}
+        <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">
+          {visibleProducts.map((product) => (
+            <ProductCard key={product.id} product={product} />
+          ))}
+        </div>
+
+        <div className="mt-10 flex justify-center">
+          <Link
+            to={selectedCategory === 'all' ? '/shop' : `/shop?category=${selectedCategory}`}
+            className="inline-flex items-center gap-2.5 rounded-md bg-[#0B3B2E] px-6 py-3 text-sm font-semibold text-[#FAF8F4] shadow-sm transition-all duration-200 hover:bg-[#135342] hover:-translate-y-0.5"
+          >
+            <span>Browse All 30+ Store Items</span>
+            <ArrowRight className="h-4 w-4 text-[#D4A84B]" />
+          </Link>
+        </div>
+      </section>
+
+      {/* Customer Testimonials Slider */}
+      <TestimonialsSlider />
+
+      {/* Contact Us Section on Home Page */}
+      <HomeContactSection />
+    </div>
+  );
+}
