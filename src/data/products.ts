@@ -128,8 +128,8 @@ export interface InquiryRecord {
 export const STORE_INFO = {
   brandName: 'Jalip Online Mart',
   sisterShops: ['Jalip Traders', 'Raja Lace & General Store'],
-  address: 'Near Karoli Chowk, Main Bazaar, Toba Tek Singh',
-  shortAddress: 'Near Karoli Chowk, Main Bazaar, Toba',
+  address: 'Near Karoli Chowk, Main Bazaar, Tobah',
+  shortAddress: 'Near Karoli Chowk, Main Bazaar, Tobah',
   phoneDisplay: '0345-5288176',
   phoneHref: 'tel:+923455288176',
   whatsappNumber: '923455288176',
@@ -143,8 +143,8 @@ export const STORE_INFO = {
 
 export const DEFAULT_SETTINGS: StoreSettings = {
   brandName: 'Jalip Online Mart',
-  address: 'Near Karoli Chowk, Main Bazaar, Toba Tek Singh',
-  shortAddress: 'Near Karoli Chowk, Main Bazaar, Toba',
+  address: 'Near Karoli Chowk, Main Bazaar, Tobah',
+  shortAddress: 'Near Karoli Chowk, Main Bazaar, Tobah',
   phoneDisplay: '0345-5288176',
   whatsappNumber: '923455288176',
   hours: 'Sat – Thu: 9:30 AM – 9:30 PM | Fri: 2:30 PM – 9:30 PM',
@@ -155,11 +155,11 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   nationwideDeliveryFee: 250,
   aboutHeadline: 'Uniting Jalip Traders & Raja Lace Under One Trusted Name',
   aboutBodyOne:
-    'Customers across Toba know our family counters firsthand: Jalip Traders for genuine beauty creams, skincare, cosmetics, and general merchandise, and Raja Lace & General Store near Karoli Chowk for bridal laces, tailoring materials, baby care, and hosiery gifts.',
+    'Customers across Tobah know our family counters firsthand: Jalip Traders for genuine beauty creams, skincare, cosmetics, and general merchandise, and Raja Lace & General Store near Karoli Chowk for bridal laces, tailoring materials, baby care, and hosiery gifts.',
   aboutBodyTwo:
     'By launching Jalip Online Mart, we made it effortless for families and boutiques to inspect products, confirm fair market prices in PKR, and place Cash on Delivery or WhatsApp orders from home.',
   aboutImage:
-    'https://images.pexels.com/photos/5498225/pexels-photo-5498225.jpeg?auto=compress&cs=tinysrgb&w=1200',
+    'https://images.pexels.com/photos/16211537/pexels-photo-16211537.jpeg?auto=compress&cs=tinysrgb&w=1200',
   jalipTradersNote:
     'Beauty creams, serums, color cosmetics, daily general store staples, and curated gift hampers.',
   rajaLaceNote:
@@ -171,7 +171,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
     {label: 'Hosiery & Gifts', to: '/shop?category=hosiery-gifts'},
     {label: 'Tailoring & Lace', to: '/shop?category=tailoring-lace'},
     {label: 'General Store', to: '/shop?category=general-store'},
-    {label: 'Jalip Traders Toba', to: '/about'},
+    {label: 'Jalip Traders Tobah', to: '/about'},
     {label: 'Raja Lace Near Karoli Chowk', to: '/contact'},
   ],
 };
@@ -199,7 +199,7 @@ export const CATEGORIES: CategoryMeta[] = [
     id: 'all',
     label: 'All Products',
     summary: 'Complete everyday store catalog from Jalip Traders & Raja Lace',
-    image: 'https://images.pexels.com/photos/5498225/pexels-photo-5498225.jpeg?auto=compress&cs=tinysrgb&w=900',
+    image: 'https://images.pexels.com/photos/16211537/pexels-photo-16211537.jpeg?auto=compress&cs=tinysrgb&w=900',
     fallbackImage: LOCAL_FALLBACKS.heroBoutique,
   },
   {
@@ -213,14 +213,14 @@ export const CATEGORIES: CategoryMeta[] = [
     id: 'cosmetics',
     label: 'Cosmetics',
     summary: 'Lipsticks, compact powders, kajal, foundations & makeup kits',
-    image: 'https://images.pexels.com/photos/7810573/pexels-photo-7810573.jpeg?auto=compress&cs=tinysrgb&w=900',
+    image: 'https://images.pexels.com/photos/4889720/pexels-photo-4889720.jpeg?auto=compress&cs=tinysrgb&w=900',
     fallbackImage: LOCAL_FALLBACKS.cosmeticsKit,
   },
   {
     id: 'baby-care',
     label: 'Baby Care',
     summary: 'Baby lotions, powders, feeding bottles, wipes & baby wear',
-    image: 'https://images.pexels.com/photos/20509001/pexels-photo-20509001.jpeg?auto=compress&cs=tinysrgb&w=900',
+    image: 'https://images.pexels.com/photos/7282619/pexels-photo-7282619.jpeg?auto=compress&cs=tinysrgb&w=900',
     fallbackImage: LOCAL_FALLBACKS.babyCare,
   },
   {
@@ -234,14 +234,14 @@ export const CATEGORIES: CategoryMeta[] = [
     id: 'tailoring-lace',
     label: 'Tailoring & Lace',
     summary: 'Zari bridal laces, shuttle trims, threads, buttons & scissors',
-    image: 'https://images.pexels.com/photos/7116999/pexels-photo-7116999.jpeg?auto=compress&cs=tinysrgb&w=900',
+    image: 'https://images.pexels.com/photos/7723564/pexels-photo-7723564.jpeg?auto=compress&cs=tinysrgb&w=900',
     fallbackImage: LOCAL_FALLBACKS.heroLace,
   },
   {
     id: 'general-store',
     label: 'General Store',
     summary: 'Bath soaps, hair oils, shampoos, body sprays & daily staples',
-    image: 'https://images.pexels.com/photos/7451951/pexels-photo-7451951.jpeg?auto=compress&cs=tinysrgb&w=900',
+    image: 'https://images.pexels.com/photos/13068364/pexels-photo-13068364.jpeg?auto=compress&cs=tinysrgb&w=900',
     fallbackImage: LOCAL_FALLBACKS.heroBoutique,
   },
 ];
@@ -250,36 +250,36 @@ export const HERO_SLIDES: HeroSlide[] = [
   {
     id: 'slide-mart',
     kicker: 'Jalip Traders · Raja Lace & General Store',
-    headline: 'Everyday Beauty, Cosmetics & General Mart',
+    headline: 'Inside Main Bazaar’s Complete Daily Mart',
     subtitle:
-      'Hundreds of daily-use beauty creams, makeup, baby care, hosiery, and household essentials at fair Main Bazaar Toba prices.',
-    image: 'https://images.pexels.com/photos/5498225/pexels-photo-5498225.jpeg?auto=compress&cs=tinysrgb&w=1600',
+      'Shelves stocked floor-to-ceiling with beauty creams, makeup, baby care, hosiery, and daily general store items at honest Tobah prices.',
+    image: 'https://images.pexels.com/photos/16211537/pexels-photo-16211537.jpeg?auto=compress&cs=tinysrgb&w=1600',
     fallbackImage: LOCAL_FALLBACKS.heroBoutique,
-    imageAlt: 'Well-stocked general mart shelves and retail aisles',
+    imageAlt: 'Inside view of stocked retail shelves and aisles in store',
     ctaLabel: 'Shop All Products',
     ctaTo: '/shop',
   },
   {
     id: 'slide-cosmetics',
     kicker: 'Beauty & Cosmetics Wing',
-    headline: 'Original Creams, Lipsticks & Skincare Packs',
+    headline: 'Cosmetics Aisle, Skincare & Glow Creams',
     subtitle:
-      'Daily glow creams, compact powders, kajal, face washes, and family skincare stocked fresh every week.',
-    image: 'https://images.pexels.com/photos/13068364/pexels-photo-13068364.jpeg?auto=compress&cs=tinysrgb&w=1600',
+      'Fresh shelves of original glow creams, lipsticks, compact powders, kajal, face washes, and skincare stocked weekly.',
+    image: 'https://images.pexels.com/photos/2235339/pexels-photo-2235339.jpeg?auto=compress&cs=tinysrgb&w=1600',
     fallbackImage: LOCAL_FALLBACKS.cosmeticsKit,
-    imageAlt: 'Bright retail cosmetics store display aisle',
+    imageAlt: 'Inside view of retail cosmetics shelves filled with beauty products',
     ctaLabel: 'Browse Cosmetics',
     ctaTo: '/shop?category=cosmetics',
   },
   {
     id: 'slide-lace',
     kicker: 'Raja Lace & Tailoring Counter',
-    headline: 'Laces, Stitching Threads & Tailor Materials',
+    headline: 'Inside Our Lace & Tailor Supply Shop',
     subtitle:
-      'Bridal zari borders, cotton shuttle laces, silk thread spools, buttons, and complete tailoring accessories near Karoli Chowk.',
-    image: 'https://images.pexels.com/photos/7116999/pexels-photo-7116999.jpeg?auto=compress&cs=tinysrgb&w=1600',
+      'Bridal zari borders, cotton shuttle laces, silk thread spools, buttons, and complete tailoring materials near Karoli Chowk, Tobah.',
+    image: 'https://live.staticflickr.com/7169/6734290475_050bc5d537_b.jpg',
     fallbackImage: LOCAL_FALLBACKS.heroLace,
-    imageAlt: 'Colorful sewing threads and tailoring materials',
+    imageAlt: 'Inside view of traditional bazaar lace and tailoring trim shop shelves',
     ctaLabel: 'Shop Tailoring & Lace',
     ctaTo: '/shop?category=tailoring-lace',
   },
@@ -467,7 +467,7 @@ export const PRODUCTS: Product[] = [
     ],
     shortDescription: 'Home and parlor skin polish kit for instant pre-event facial brightness.',
     description:
-      'Complete cream bleach and soothing booster set trusted by both home users and local beauty parlors in Toba for clean, gentle facial polishing before Eid or weddings.',
+      'Complete cream bleach and soothing booster set trusted by both home users and local beauty parlors in Tobah for clean, gentle facial polishing before Eid or weddings.',
     highlights: [
       'Includes cream base, activator & soothing lotion',
       'Low-irritation rose formula',
@@ -934,11 +934,11 @@ export const PRODUCTS: Product[] = [
     ],
     shortDescription: 'Ready-to-gift ribbon presentation box curated with fragrance, soaps, and hosiery.',
     description:
-      'Neatly packed in Main Bazaar Toba for weddings, anniversaries, Eid gifts, and family visits. Saves wrapping hassle with crisp satin ribbon presentation.',
+      'Neatly packed in Main Bazaar Tobah for weddings, anniversaries, Eid gifts, and family visits. Saves wrapping hassle with crisp satin ribbon presentation.',
     highlights: [
       'Includes gift-wrapped box & satin bow',
       'Customizable contents via WhatsApp',
-      'Same-day gift delivery in Toba City',
+      'Same-day gift delivery in Tobah City',
     ],
     specifications: [
       {label: 'Box Style', value: 'Rigid Ribbon Presentation Box'},
@@ -1449,7 +1449,7 @@ export const TESTIMONIALS: Testimonial[] = [
   {
     id: 't-1',
     name: 'Sanaullah Khan',
-    role: 'Master Tailor, Main Bazaar Toba',
+    role: 'Master Tailor, Main Bazaar Tobah',
     quote:
       'I buy all my zari borders, milk-silk laces, and thread boxes from Raja Lace near Karoli Chowk. Their yardage quality and matching shades are always reliable.',
     sortOrder: 1,
@@ -1457,7 +1457,7 @@ export const TESTIMONIALS: Testimonial[] = [
   {
     id: 't-2',
     name: 'Hina Fatima',
-    role: 'Home Buyer, Model Town Toba',
+    role: 'Home Buyer, Model Town Tobah',
     quote:
       'Ordering beauty creams, baby lotion, and household packs through WhatsApp saves me a trip to the bazaar. Same-day delivery arrives neatly packed at fair shop rates.',
     sortOrder: 2,
@@ -1465,7 +1465,7 @@ export const TESTIMONIALS: Testimonial[] = [
   {
     id: 't-3',
     name: 'Muhammad Imran',
-    role: 'Shopkeeper, Rajana Road',
+    role: 'Shopkeeper, Main Bazaar Tobah',
     quote:
       'Jalip Traders supplies genuine cosmetics and daily general store items at honest prices. Their wrapped hosiery gift boxes are our first choice for Eid and family weddings.',
     sortOrder: 3,
@@ -1473,7 +1473,7 @@ export const TESTIMONIALS: Testimonial[] = [
   {
     id: 't-4',
     name: 'Nadia Tariq',
-    role: 'Boutique Owner, Toba Tek Singh',
+    role: 'Boutique Owner, Tobah',
     quote:
       'Having both Jalip Traders and Raja Lace online makes checking prices and ordering bridal trims or gift hampers effortless.',
     sortOrder: 4,
@@ -1514,11 +1514,11 @@ export const DEFAULT_SERVICES: ServiceItem[] = [
   {
     id: 'srv-4',
     number: '04.',
-    title: 'Toba Local & Nationwide COD',
+    title: 'Tobah Local & Nationwide COD',
     iconName: 'Truck',
     description:
-      'Same-day rider dispatch across Toba Tek Singh and reliable courier delivery across Pakistan with Cash on Delivery.',
-    highlights: ['Free delivery in Toba above Rs. 3,000', 'Same-day local dispatch before 5 PM', 'Counter pickup at Karoli Chowk'],
+      'Same-day rider dispatch across Tobah and reliable courier delivery across Pakistan with Cash on Delivery.',
+    highlights: ['Free delivery in Tobah above Rs. 3,000', 'Same-day local dispatch before 5 PM', 'Counter pickup at Karoli Chowk'],
     sortOrder: 4,
   },
   {

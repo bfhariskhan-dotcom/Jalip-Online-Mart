@@ -50,7 +50,7 @@ export function ContactPage() {
       <section className="bg-[#0B3B2E] text-[#FAF8F4] py-16 lg:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D4A84B]">
-            Main Bazaar, Toba
+            Main Bazaar, Tobah
           </p>
           <h1 className="mt-3 text-3xl sm:text-4xl lg:text-5xl font-bold leading-tight">
             Connect With Our Store Team

@@ -1,13 +1,11 @@
 import {
   ArrowLeft,
-  Database,
   Layers,
   LayoutDashboard,
   Lock,
   LogOut,
   MessageSquare,
   Package,
-  RefreshCw,
   Settings,
   ShoppingCart,
   Sparkles,
@@ -30,13 +28,10 @@ export function AdminPage() {
     products,
     categories,
     settings,
-    isSeededInFirestore,
     authReady,
     isAdmin,
     loginAdmin,
     logoutAdmin,
-    refreshStoreData,
-    seedInitialStoreToFirestore,
     fetchAdminOrders,
     fetchAdminInquiries,
   } = useStore();
@@ -53,7 +48,6 @@ export function AdminPage() {
   const [inquiries, setInquiries] = useState<InquiryRecord[]>([]);
   const [loadingAdminData, setLoadingAdminData] = useState(false);
   const [adminError, setAdminError] = useState('');
-  const [seeding, setSeeding] = useState(false);
 
   const loadAdminRecords = useCallback(async () => {
     if (!isAdmin) return;
@@ -99,20 +93,6 @@ export function AdminPage() {
     }
   };
 
-  const handleSeedStore = async () => {
-    setSeeding(true);
-    setAdminError('');
-    try {
-      await seedInitialStoreToFirestore();
-      await loadAdminRecords();
-    } catch (err) {
-      setAdminError(
-        err instanceof Error ? err.message : 'Failed to publish initial store catalog to Firestore.',
-      );
-    } finally {
-      setSeeding(false);
-    }
-  };
 
   if (!authReady) {
     return (
@@ -238,17 +218,6 @@ export function AdminPage() {
           </Link>
           <button
             type="button"
-            onClick={async () => {
-              await refreshStoreData();
-              await loadAdminRecords();
-            }}
-            className="inline-flex items-center gap-1.5 rounded-md border border-white/20 bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loadingAdminData ? 'animate-spin' : ''}`} />
-            <span>Sync</span>
-          </button>
-          <button
-            type="button"
             onClick={logoutAdmin}
             className="inline-flex items-center gap-1.5 rounded-md bg-[#B8862D] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#a37523] cursor-pointer"
           >
@@ -257,30 +226,6 @@ export function AdminPage() {
           </button>
         </div>
       </div>
-
-      {/* First-Time Firestore Seeding Prompt */}
-      {!isSeededInFirestore && (
-        <div className="flex flex-col gap-3 rounded-lg border border-[#B8862D] bg-[#F2EDE3] p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-bold text-[#141A18]">
-              Initialize Your Live Firestore Database
-            </p>
-            <p className="text-xs text-[#47544F]">
-              Click once to save the 30 store products, 6 categories, banners, services,
-              testimonials, and store settings into Firestore so your edits sync everywhere.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleSeedStore}
-            disabled={seeding}
-            className="inline-flex items-center gap-2 rounded-md bg-[#0B3B2E] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#135342] shrink-0 cursor-pointer"
-          >
-            <Database className="h-4 w-4 text-[#D4A84B]" />
-            <span>{seeding ? 'Publishing...' : 'Publish Store Data to Firestore'}</span>
-          </button>
-        </div>
-      )}
 
       {adminError && (
         <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">

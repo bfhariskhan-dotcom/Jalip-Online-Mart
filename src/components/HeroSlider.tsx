@@ -102,7 +102,7 @@ export function HeroSlider() {
               to="/contact"
               className="inline-flex items-center gap-2 rounded-md border border-[#FAF8F4]/35 bg-[#07281F]/50 px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-semibold text-[#FAF8F4] backdrop-blur-xs transition-colors hover:bg-[#FAF8F4]/15 whitespace-nowrap"
             >
-              Visit Toba Store
+              Visit Tobah Store
             </Link>
           </div>
         </div>

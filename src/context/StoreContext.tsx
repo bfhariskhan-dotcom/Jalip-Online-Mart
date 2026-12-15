@@ -13,7 +13,7 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
-import React, {createContext, useCallback, useContext, useEffect, useState} from 'react';
+import React, {createContext, useCallback, useContext, useEffect, useRef, useState} from 'react';
 import {
   CATEGORIES,
   CategoryMeta,
@@ -71,7 +71,6 @@ interface StoreContextValue {
   services: ServiceItem[];
   settings: StoreSettings;
   loadingStore: boolean;
-  isSeededInFirestore: boolean;
 
   user: User | null;
   authReady: boolean;
@@ -84,8 +83,8 @@ interface StoreContextValue {
   submitInquiry: (payload: NewInquiryPayload) => Promise<string>;
 
   // Admin Operations
-  seedInitialStoreToFirestore: () => Promise<void>;
   saveProduct: (product: Product) => Promise<void>;
+  duplicateProduct: (product: Product) => Promise<Product>;
   deleteProduct: (id: string) => Promise<void>;
   saveCategory: (category: CategoryMeta & {sortOrder?: number}) => Promise<void>;
   deleteCategory: (id: string) => Promise<void>;
@@ -115,6 +114,76 @@ function makeDocId(prefix: string): string {
   return `${prefix}_${Date.now()}_${rand}`;
 }
 
+function normalizeCitySpelling(text?: string): string {
+  if (!text) return '';
+  return text.replace(/Toba\s+Tek\s+Singh/gi, 'Tobah').replace(/\bToba\b/g, 'Tobah');
+}
+
+const LEGACY_SLIDE_IMAGES: Record<string, string> = {
+  'https://images.pexels.com/photos/5498225/pexels-photo-5498225.jpeg?auto=compress&cs=tinysrgb&w=1600':
+    HERO_SLIDES[0].image,
+  'https://images.pexels.com/photos/13068364/pexels-photo-13068364.jpeg?auto=compress&cs=tinysrgb&w=1600':
+    HERO_SLIDES[1].image,
+  'https://images.pexels.com/photos/7116999/pexels-photo-7116999.jpeg?auto=compress&cs=tinysrgb&w=1600':
+    HERO_SLIDES[2].image,
+};
+
+const LEGACY_CATEGORY_IMAGES: Record<string, string> = {
+  'https://images.pexels.com/photos/7810573/pexels-photo-7810573.jpeg?auto=compress&cs=tinysrgb&w=900':
+    CATEGORIES.find((c) => c.id === 'cosmetics')?.image || '',
+  'https://images.pexels.com/photos/20509001/pexels-photo-20509001.jpeg?auto=compress&cs=tinysrgb&w=900':
+    CATEGORIES.find((c) => c.id === 'baby-care')?.image || '',
+  'https://images.pexels.com/photos/7116999/pexels-photo-7116999.jpeg?auto=compress&cs=tinysrgb&w=900':
+    CATEGORIES.find((c) => c.id === 'tailoring-lace')?.image || '',
+  'https://images.pexels.com/photos/7451951/pexels-photo-7451951.jpeg?auto=compress&cs=tinysrgb&w=900':
+    CATEGORIES.find((c) => c.id === 'general-store')?.image || '',
+};
+
+async function fileToOptimizedBase64(file: File): Promise<string> {
+  // Small images (< 2.5MB) pass straight through without canvas re-encoding
+  if (file.size <= 2.5 * 1024 * 1024) {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Could not read image file.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // Downscale oversized smartphone camera photos cleanly so upload always succeeds
+  return new Promise<string>((resolve, reject) => {
+    const imgUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxDim = 1800;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          URL.revokeObjectURL(imgUrl);
+          reject(new Error('Could not prepare image for upload.'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+        URL.revokeObjectURL(imgUrl);
+        resolve(dataUrl);
+      } catch (e) {
+        URL.revokeObjectURL(imgUrl);
+        reject(e instanceof Error ? e : new Error('Failed to process image.'));
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(imgUrl);
+      reject(new Error('Could not decode selected image.'));
+    };
+    img.src = imgUrl;
+  });
+}
+
 export function StoreProvider({children}: {children: React.ReactNode}) {
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
   const [categories, setCategories] = useState<CategoryMeta[]>(CATEGORIES);
@@ -123,10 +192,10 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
   const [services, setServices] = useState<ServiceItem[]>(DEFAULT_SERVICES);
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
   const [loadingStore, setLoadingStore] = useState(true);
-  const [isSeededInFirestore, setIsSeededInFirestore] = useState(false);
 
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const autoInitDoneRef = useRef(false);
 
   const isAdmin = Boolean(user && user.uid === ADMIN_UID);
 
@@ -151,12 +220,16 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
         getDoc(doc(db, 'storeSettings', 'main')),
       ]);
 
-      const hasProducts = !prodSnap.empty;
-      const hasSettings = settingsSnap.exists();
-      setIsSeededInFirestore(hasProducts || hasSettings);
-
       if (!prodSnap.empty) {
-        const list = prodSnap.docs.map((d) => ({...(d.data() as Product), id: d.id}));
+        const list = prodSnap.docs.map((d) => {
+          const data = d.data() as Product;
+          return {
+            ...data,
+            id: d.id,
+            description: normalizeCitySpelling(data.description),
+            highlights: (data.highlights || []).map((h) => normalizeCitySpelling(h)),
+          };
+        });
         list.sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
         setProducts(list);
       } else {
@@ -164,10 +237,14 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
       }
 
       if (!catSnap.empty) {
-        const list = catSnap.docs.map((d) => ({
-          ...(d.data() as CategoryMeta & {sortOrder?: number}),
-          id: d.id,
-        }));
+        const list = catSnap.docs.map((d) => {
+          const data = d.data() as CategoryMeta & {sortOrder?: number};
+          return {
+            ...data,
+            id: d.id,
+            image: LEGACY_CATEGORY_IMAGES[data.image] || data.image,
+          };
+        });
         list.sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
         const allTab: CategoryMeta = CATEGORIES[0];
         setCategories([allTab, ...list.filter((c) => c.id !== 'all')]);
@@ -176,7 +253,15 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
       }
 
       if (!slideSnap.empty) {
-        const list = slideSnap.docs.map((d) => ({...(d.data() as HeroSlide), id: d.id}));
+        const list = slideSnap.docs.map((d) => {
+          const data = d.data() as HeroSlide;
+          return {
+            ...data,
+            id: d.id,
+            image: LEGACY_SLIDE_IMAGES[data.image] || data.image,
+            subtitle: normalizeCitySpelling(data.subtitle),
+          };
+        });
         list.sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
         setHeroSlides(list);
       } else {
@@ -184,7 +269,14 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
       }
 
       if (!testSnap.empty) {
-        const list = testSnap.docs.map((d) => ({...(d.data() as Testimonial), id: d.id}));
+        const list = testSnap.docs.map((d) => {
+          const data = d.data() as Testimonial;
+          return {
+            ...data,
+            id: d.id,
+            role: normalizeCitySpelling(data.role),
+          };
+        });
         list.sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
         setTestimonials(list);
       } else {
@@ -192,7 +284,16 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
       }
 
       if (!srvSnap.empty) {
-        const list = srvSnap.docs.map((d) => ({...(d.data() as ServiceItem), id: d.id}));
+        const list = srvSnap.docs.map((d) => {
+          const data = d.data() as ServiceItem;
+          return {
+            ...data,
+            id: d.id,
+            title: normalizeCitySpelling(data.title),
+            description: normalizeCitySpelling(data.description),
+            highlights: (data.highlights || []).map((h) => normalizeCitySpelling(h)),
+          };
+        });
         list.sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
         setServices(list);
       } else {
@@ -200,12 +301,28 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
       }
 
       if (settingsSnap.exists()) {
-        setSettings({...DEFAULT_SETTINGS, ...(settingsSnap.data() as Partial<StoreSettings>)});
+        const raw = settingsSnap.data() as Partial<StoreSettings>;
+        const legacyAbout =
+          raw.aboutImage ===
+          'https://images.pexels.com/photos/5498225/pexels-photo-5498225.jpeg?auto=compress&cs=tinysrgb&w=1200'
+            ? DEFAULT_SETTINGS.aboutImage
+            : raw.aboutImage;
+        setSettings({
+          ...DEFAULT_SETTINGS,
+          ...raw,
+          address: normalizeCitySpelling(raw.address || DEFAULT_SETTINGS.address),
+          shortAddress: normalizeCitySpelling(raw.shortAddress || DEFAULT_SETTINGS.shortAddress),
+          aboutBodyOne: normalizeCitySpelling(raw.aboutBodyOne || DEFAULT_SETTINGS.aboutBodyOne),
+          aboutImage: legacyAbout || DEFAULT_SETTINGS.aboutImage,
+          marqueeItems: (raw.marqueeItems || DEFAULT_SETTINGS.marqueeItems).map((m) => ({
+            ...m,
+            label: normalizeCitySpelling(m.label),
+          })),
+        });
       } else {
         setSettings(DEFAULT_SETTINGS);
       }
     } catch (err) {
-      // If Firestore rules aren't updated yet by the user, keep defaults cleanly without crashing UI
       console.warn('Storefront Firestore read notice:', err);
     } finally {
       setLoadingStore(false);
@@ -215,6 +332,103 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
   useEffect(() => {
     refreshStoreData();
   }, [refreshStoreData]);
+
+  // Silently ensure Firestore collections exist when admin signs in so mutations never fall back to local defaults
+  const ensureCollectionPopulated = useCallback(
+    async (target: 'products' | 'categories' | 'heroSlides' | 'testimonials' | 'services') => {
+      if (!isAdmin) return;
+      const snap = await getDocs(query(collection(db, target), limit(1)));
+      if (!snap.empty) return;
+
+      const batch = writeBatch(db);
+      if (target === 'products') {
+        PRODUCTS.forEach((p, idx) => {
+          batch.set(doc(db, 'products', p.id), {...p, sortOrder: idx + 1});
+        });
+      } else if (target === 'categories') {
+        CATEGORIES.filter((c) => c.id !== 'all').forEach((c, idx) => {
+          batch.set(doc(db, 'categories', c.id), {...c, sortOrder: idx + 1});
+        });
+      } else if (target === 'heroSlides') {
+        HERO_SLIDES.forEach((s, idx) => {
+          batch.set(doc(db, 'heroSlides', s.id), {...s, sortOrder: idx + 1});
+        });
+      } else if (target === 'testimonials') {
+        TESTIMONIALS.forEach((t, idx) => {
+          batch.set(doc(db, 'testimonials', t.id), {...t, sortOrder: idx + 1});
+        });
+      } else if (target === 'services') {
+        DEFAULT_SERVICES.forEach((s, idx) => {
+          batch.set(doc(db, 'services', s.id), {...s, sortOrder: idx + 1});
+        });
+      }
+      await batch.commit();
+    },
+    [isAdmin],
+  );
+
+  // Silent initial Firestore bootstrap for Admin on first login (no Sync UI button needed)
+  useEffect(() => {
+    if (!isAdmin || autoInitDoneRef.current) return;
+    autoInitDoneRef.current = true;
+
+    (async () => {
+      try {
+        const [prodSnap, catSnap, slideSnap, testSnap, srvSnap, settingsSnap] = await Promise.all([
+          getDocs(query(collection(db, 'products'), limit(1))),
+          getDocs(query(collection(db, 'categories'), limit(1))),
+          getDocs(query(collection(db, 'heroSlides'), limit(1))),
+          getDocs(query(collection(db, 'testimonials'), limit(1))),
+          getDocs(query(collection(db, 'services'), limit(1))),
+          getDoc(doc(db, 'storeSettings', 'main')),
+        ]);
+
+        const needsAny =
+          prodSnap.empty ||
+          catSnap.empty ||
+          slideSnap.empty ||
+          testSnap.empty ||
+          srvSnap.empty ||
+          !settingsSnap.exists();
+
+        if (!needsAny) return;
+
+        const batch = writeBatch(db);
+        if (prodSnap.empty) {
+          PRODUCTS.forEach((p, idx) => {
+            batch.set(doc(db, 'products', p.id), {...p, sortOrder: idx + 1});
+          });
+        }
+        if (catSnap.empty) {
+          CATEGORIES.filter((c) => c.id !== 'all').forEach((c, idx) => {
+            batch.set(doc(db, 'categories', c.id), {...c, sortOrder: idx + 1});
+          });
+        }
+        if (slideSnap.empty) {
+          HERO_SLIDES.forEach((s, idx) => {
+            batch.set(doc(db, 'heroSlides', s.id), {...s, sortOrder: idx + 1});
+          });
+        }
+        if (testSnap.empty) {
+          TESTIMONIALS.forEach((t, idx) => {
+            batch.set(doc(db, 'testimonials', t.id), {...t, sortOrder: idx + 1});
+          });
+        }
+        if (srvSnap.empty) {
+          DEFAULT_SERVICES.forEach((s, idx) => {
+            batch.set(doc(db, 'services', s.id), {...s, sortOrder: idx + 1});
+          });
+        }
+        if (!settingsSnap.exists()) {
+          batch.set(doc(db, 'storeSettings', 'main'), DEFAULT_SETTINGS);
+        }
+        await batch.commit();
+        await refreshStoreData();
+      } catch (err) {
+        console.warn('Silent Firestore initialization notice:', err);
+      }
+    })();
+  }, [isAdmin, refreshStoreData]);
 
   const loginAdmin = async (email: string, password: string) => {
     const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
@@ -285,43 +499,11 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
     }
   };
 
-  const seedInitialStoreToFirestore = async () => {
-    if (!isAdmin) throw new Error('Admin login required.');
-    try {
-      const batch = writeBatch(db);
-
-      PRODUCTS.forEach((p, idx) => {
-        batch.set(doc(db, 'products', p.id), {...p, sortOrder: idx + 1});
-      });
-
-      CATEGORIES.filter((c) => c.id !== 'all').forEach((c, idx) => {
-        batch.set(doc(db, 'categories', c.id), {...c, sortOrder: idx + 1});
-      });
-
-      HERO_SLIDES.forEach((s, idx) => {
-        batch.set(doc(db, 'heroSlides', s.id), {...s, sortOrder: idx + 1});
-      });
-
-      TESTIMONIALS.forEach((t, idx) => {
-        batch.set(doc(db, 'testimonials', t.id), {...t, sortOrder: idx + 1});
-      });
-
-      DEFAULT_SERVICES.forEach((s, idx) => {
-        batch.set(doc(db, 'services', s.id), {...s, sortOrder: idx + 1});
-      });
-
-      batch.set(doc(db, 'storeSettings', 'main'), DEFAULT_SETTINGS);
-
-      await batch.commit();
-      await refreshStoreData();
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, 'batch_seed');
-    }
-  };
-
   const saveProduct = async (product: Product) => {
     if (!isAdmin) throw new Error('Admin login required.');
-    const docId = product.id || makeDocId('prod');
+    await ensureCollectionPopulated('products');
+    const rawId = product.id.trim().replace(/[^a-zA-Z0-9_-]/g, '-');
+    const docId = rawId || makeDocId('prod');
     const cleanData: Product = {
       ...product,
       id: docId,
@@ -338,10 +520,33 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
     }
   };
 
+  const duplicateProduct = async (source: Product): Promise<Product> => {
+    if (!isAdmin) throw new Error('Admin login required.');
+    await ensureCollectionPopulated('products');
+    const docId = makeDocId('prod');
+    const randSuffix = Math.random().toString(36).slice(2, 6);
+    const copyData: Product = {
+      ...source,
+      id: docId,
+      name: `${source.name} (Copy)`,
+      slug: `${source.slug.replace(/-copy-[a-z0-9]+$/i, '')}-copy-${randSuffix}`,
+      sortOrder: (source.sortOrder ?? products.length) + 1,
+    };
+    try {
+      await setDoc(doc(db, 'products', docId), copyData);
+      await refreshStoreData();
+      return copyData;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `products/${docId}`);
+    }
+  };
+
   const deleteProduct = async (id: string) => {
     if (!isAdmin) throw new Error('Admin login required.');
     try {
+      await ensureCollectionPopulated('products');
       await deleteDoc(doc(db, 'products', id));
+      setProducts((prev) => prev.filter((p) => p.id !== id));
       await refreshStoreData();
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `products/${id}`);
@@ -350,7 +555,8 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
 
   const saveCategory = async (category: CategoryMeta & {sortOrder?: number}) => {
     if (!isAdmin) throw new Error('Admin login required.');
-    const docId = category.id || makeDocId('cat');
+    await ensureCollectionPopulated('categories');
+    const docId = category.id.trim().replace(/[^a-zA-Z0-9_-]/g, '-') || makeDocId('cat');
     try {
       await setDoc(doc(db, 'categories', docId), {
         ...category,
@@ -366,7 +572,9 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
   const deleteCategory = async (id: string) => {
     if (!isAdmin) throw new Error('Admin login required.');
     try {
+      await ensureCollectionPopulated('categories');
       await deleteDoc(doc(db, 'categories', id));
+      setCategories((prev) => prev.filter((c) => c.id !== id));
       await refreshStoreData();
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `categories/${id}`);
@@ -375,7 +583,8 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
 
   const saveHeroSlide = async (slide: HeroSlide) => {
     if (!isAdmin) throw new Error('Admin login required.');
-    const docId = slide.id || makeDocId('slide');
+    await ensureCollectionPopulated('heroSlides');
+    const docId = slide.id.trim().replace(/[^a-zA-Z0-9_-]/g, '-') || makeDocId('slide');
     try {
       await setDoc(doc(db, 'heroSlides', docId), {
         ...slide,
@@ -391,6 +600,7 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
   const deleteHeroSlide = async (id: string) => {
     if (!isAdmin) throw new Error('Admin login required.');
     try {
+      await ensureCollectionPopulated('heroSlides');
       await deleteDoc(doc(db, 'heroSlides', id));
       await refreshStoreData();
     } catch (err) {
@@ -400,7 +610,8 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
 
   const saveTestimonial = async (item: Testimonial) => {
     if (!isAdmin) throw new Error('Admin login required.');
-    const docId = item.id || makeDocId('test');
+    await ensureCollectionPopulated('testimonials');
+    const docId = item.id.trim().replace(/[^a-zA-Z0-9_-]/g, '-') || makeDocId('test');
     try {
       await setDoc(doc(db, 'testimonials', docId), {
         ...item,
@@ -416,6 +627,7 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
   const deleteTestimonial = async (id: string) => {
     if (!isAdmin) throw new Error('Admin login required.');
     try {
+      await ensureCollectionPopulated('testimonials');
       await deleteDoc(doc(db, 'testimonials', id));
       await refreshStoreData();
     } catch (err) {
@@ -425,7 +637,8 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
 
   const saveService = async (item: ServiceItem) => {
     if (!isAdmin) throw new Error('Admin login required.');
-    const docId = item.id || makeDocId('srv');
+    await ensureCollectionPopulated('services');
+    const docId = item.id.trim().replace(/[^a-zA-Z0-9_-]/g, '-') || makeDocId('srv');
     try {
       await setDoc(doc(db, 'services', docId), {
         ...item,
@@ -441,6 +654,7 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
   const deleteService = async (id: string) => {
     if (!isAdmin) throw new Error('Admin login required.');
     try {
+      await ensureCollectionPopulated('services');
       await deleteDoc(doc(db, 'services', id));
       await refreshStoreData();
     } catch (err) {
@@ -523,12 +737,7 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
       throw new Error('Admin authentication required for image upload.');
     }
     const token = await auth.currentUser.getIdToken();
-    const base64 = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error('Could not read image file.'));
-      reader.readAsDataURL(file);
-    });
+    const base64 = await fileToOptimizedBase64(file);
 
     const response = await fetch('/api/upload-image', {
       method: 'POST',
@@ -559,7 +768,6 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
         services,
         settings,
         loadingStore,
-        isSeededInFirestore,
         user,
         authReady,
         isAdmin,
@@ -568,8 +776,8 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
         refreshStoreData,
         submitOrder,
         submitInquiry,
-        seedInitialStoreToFirestore,
         saveProduct,
+        duplicateProduct,
         deleteProduct,
         saveCategory,
         deleteCategory,

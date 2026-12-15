@@ -37,7 +37,7 @@ export function AboutPage() {
               <img
                 src={
                   settings.aboutImage ||
-                  'https://images.pexels.com/photos/5498225/pexels-photo-5498225.jpeg?auto=compress&cs=tinysrgb&w=1200'
+                  'https://images.pexels.com/photos/16211537/pexels-photo-16211537.jpeg?auto=compress&cs=tinysrgb&w=1200'
                 }
                 alt={`${settings.brandName} retail store aisles and stocked shelves`}
                 referrerPolicy="no-referrer"
@@ -51,7 +51,7 @@ export function AboutPage() {
 
           <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
             <h2 className="text-2xl sm:text-3xl font-bold text-[#141A18]">
-              Built on Everyday Reliability in Toba
+              Built on Everyday Reliability in Tobah
             </h2>
             <p className="text-base leading-relaxed text-[#47544F]">{settings.aboutBodyOne}</p>
             <p className="text-base leading-relaxed text-[#47544F]">{settings.aboutBodyTwo}</p>
@@ -87,7 +87,7 @@ export function AboutPage() {
               <MapPin className="h-6 w-6" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-[#141A18]">Visit Us in Main Bazaar, Toba</h2>
+              <h2 className="text-xl font-bold text-[#141A18]">Visit Us in Main Bazaar, Tobah</h2>
               <p className="mt-1 text-sm text-[#47544F]">
                 Raja Lace &amp; General Store / Jalip Traders, {settings.shortAddress} · Phone:{' '}
                 <span className="font-sans font-bold tabular-nums text-[#0B3B2E]">

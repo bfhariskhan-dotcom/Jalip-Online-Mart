@@ -37,7 +37,7 @@ export function TestimonialsSlider() {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#B8862D]">
-              Trusted Across Toba
+              Trusted Across Tobah
             </p>
             <h2 className="mt-1.5 text-2xl sm:text-3xl font-bold text-[#141A18]">
               Customer Testimonials

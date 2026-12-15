@@ -24,7 +24,7 @@ export function HomePage() {
     <div>
       <DocumentMeta
         title={`${settings.brandName} – Beauty, Cosmetics, Lace & General Store`}
-        description="Shop authentic beauty creams, cosmetics, baby care, hosiery, gift sets, and tailoring laces from Jalip Traders & Raja Lace, Main Bazaar Toba."
+        description="Shop authentic beauty creams, cosmetics, baby care, hosiery, gift sets, and tailoring laces from Jalip Traders & Raja Lace, Main Bazaar Tobah."
       />
 
       {/* Full-Width Hero Banner Slider */}

@@ -27,8 +27,8 @@ export function ImageUploaderField({
       setError('Please select a valid image file (JPG, PNG, WEBP).');
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      setError('Image size must be under 10 MB.');
+    if (file.size > 20 * 1024 * 1024) {
+      setError('Image size must be under 20 MB.');
       return;
     }
 

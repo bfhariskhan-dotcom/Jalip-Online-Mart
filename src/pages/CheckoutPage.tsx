@@ -22,20 +22,20 @@ export function CheckoutPage() {
 
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
-  const [city, setCity] = useState('Toba Tek Singh');
+  const [city, setCity] = useState('Tobah');
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<ConfirmedOrder | null>(null);
 
-  const isToba = city.trim().toLowerCase().includes('toba');
+  const isLocalCity = city.trim().toLowerCase().includes('tobah') || city.trim().toLowerCase().includes('toba');
   const deliveryFee =
     subtotal === 0
       ? 0
-      : isToba && subtotal >= settings.freeTobaThreshold
+      : isLocalCity && subtotal >= settings.freeTobaThreshold
         ? 0
-        : isToba
+        : isLocalCity
           ? settings.tobaDeliveryFee
           : settings.nationwideDeliveryFee;
   const grandTotal = subtotal + deliveryFee;
@@ -114,7 +114,7 @@ export function CheckoutPage() {
               Order #{confirmedOrder.orderNumber} Confirmed
             </h1>
             <p className="mt-2 text-sm text-[#55615C]">
-              Saved &amp; preparing your parcel at {settings.brandName}, Main Bazaar, Toba.
+              Saved &amp; preparing your parcel at {settings.brandName}, Main Bazaar, Tobah.
             </p>
           </div>
 
@@ -182,7 +182,7 @@ export function CheckoutPage() {
 
       <h1 className="text-3xl sm:text-4xl font-bold text-[#141A18]">Cash on Delivery Checkout</h1>
       <p className="mt-2 text-sm text-[#55615C]">
-        Pay in cash when your order arrives from Main Bazaar, Toba.
+        Pay in cash when your order arrives from Main Bazaar, Tobah.
       </p>
 
       {items.length === 0 ? (

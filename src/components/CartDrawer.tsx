@@ -57,12 +57,12 @@ export function CartDrawer() {
         <div className="border-b border-[#0B3B2E]/10 bg-[#F2EDE3]/70 px-6 py-3 text-xs text-[#141A18]">
           {remaining === 0 ? (
             <p className="font-medium text-[#0B3B2E]">
-              Complimentary Toba City delivery unlocked on this order.
+              Complimentary Tobah City delivery unlocked on this order.
             </p>
           ) : (
             <p>
               Add <span className="font-sans font-bold tabular-nums">{formatPKR(remaining)}</span>{' '}
-              more for complimentary Toba City delivery.
+              more for complimentary Tobah City delivery.
             </p>
           )}
         </div>

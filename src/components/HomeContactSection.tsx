@@ -49,7 +49,7 @@ export function HomeContactSection() {
             </p>
             <h2 className="mt-1.5 text-2xl sm:text-3xl font-bold text-[#141A18]">Contact Us</h2>
             <p className="mt-2 text-sm leading-relaxed text-[#55615C]">
-              Visit our counters in Main Bazaar Toba or reach out directly for retail orders,
+              Visit our counters in Main Bazaar Tobah or reach out directly for retail orders,
               tailoring laces, and bulk inquiries.
             </p>
           </div>
@@ -101,7 +101,7 @@ export function HomeContactSection() {
         <div className="lg:col-span-7 rounded-lg border border-[#0B3B2E]/12 bg-white p-6 sm:p-8 shadow-xs">
           <h3 className="text-xl sm:text-2xl font-bold text-[#141A18]">Quick Store Inquiry</h3>
           <p className="mt-1.5 text-sm text-[#55615C]">
-            Ask for item prices, shade availability, or same-day delivery in Toba.
+            Ask for item prices, shade availability, or same-day delivery in Tobah.
           </p>
 
           {sent ? (

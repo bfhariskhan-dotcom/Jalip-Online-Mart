@@ -107,26 +107,26 @@ export function Footer() {
                 <Clock className="h-4 w-4 text-[#D4A84B] shrink-0 mt-0.5" />
                 <span className="text-xs leading-relaxed text-[#B2C2BB]">{settings.hours}</span>
               </div>
+              <div className="pt-2">
+                <Link
+                  to="/admin"
+                  className="inline-flex items-center gap-2 rounded-md border border-[#D4A84B]/55 bg-[#0B3B2E] px-4 py-2.5 text-sm font-semibold text-[#FAF8F4] shadow-xs transition-colors hover:border-[#D4A84B] hover:bg-[#135342]"
+                >
+                  <Lock className="h-4 w-4 text-[#D4A84B]" />
+                  <span>Admin Panel</span>
+                </Link>
+              </div>
             </div>
           </div>
         </div>
 
         <div className="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#9BB0A7]">
           <p>
-            © {new Date().getFullYear()} Jalip Traders &amp; Raja Lace &amp; General Store, Toba.
+            © {new Date().getFullYear()} Jalip Traders &amp; Raja Lace &amp; General Store, Tobah.
           </p>
-          <div className="flex items-center gap-5">
-            <span className="font-sans font-medium tabular-nums">
-              Cash on Delivery · Main Bazaar, Toba
-            </span>
-            <Link
-              to="/admin"
-              className="inline-flex items-center gap-1 text-[#9BB0A7] hover:text-[#D4A84B] transition-colors"
-            >
-              <Lock className="h-3 w-3" />
-              <span>Admin</span>
-            </Link>
-          </div>
+          <span className="font-sans font-medium tabular-nums">
+            Cash on Delivery · Main Bazaar, Tobah
+          </span>
         </div>
       </div>
     </footer>

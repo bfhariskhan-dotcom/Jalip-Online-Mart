@@ -286,9 +286,9 @@ export function ProductDetailPage() {
             <div className="flex items-start gap-3">
               <Truck className="h-5 w-5 text-[#0B3B2E] shrink-0 mt-0.5" />
               <div>
-                <p className="text-xs font-semibold text-[#141A18]">Toba &amp; Nationwide COD</p>
+                <p className="text-xs font-semibold text-[#141A18]">Tobah &amp; Nationwide COD</p>
                 <p className="text-xs text-[#55615C] mt-0.5">
-                  Same-day dispatch in Toba Tek Singh; 2–4 days nationwide.
+                  Same-day dispatch in Tobah; 2–4 days nationwide.
                 </p>
               </div>
             </div>
@@ -367,8 +367,8 @@ export function ProductDetailPage() {
                     .
                   </p>
                   <p>
-                    Orders placed before 5:00 PM qualify for same-day local rider delivery in Toba
-                    Tek Singh. Complimentary local delivery on orders above{' '}
+                    Orders placed before 5:00 PM qualify for same-day local rider delivery in Tobah.
+                    Complimentary local delivery on orders above{' '}
                     {formatPKR(settings.freeTobaThreshold)}.
                   </p>
                 </div>

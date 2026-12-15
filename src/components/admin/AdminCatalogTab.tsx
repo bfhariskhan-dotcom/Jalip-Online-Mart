@@ -1,5 +1,5 @@
-import {Edit3, Plus, Search, Star, Trash2, X} from 'lucide-react';
-import {FormEvent, useState} from 'react';
+import {Copy, Edit3, Images, Loader2, Plus, Search, Star, Trash2, X} from 'lucide-react';
+import {ChangeEvent, FormEvent, useRef, useState} from 'react';
 import {useStore} from '../../context/StoreContext';
 import {CategoryMeta, formatPKR, Product} from '../../data/products';
 import {ImageUploaderField} from './ImageUploaderField';
@@ -45,8 +45,16 @@ const EMPTY_CATEGORY: CategoryMeta = {
 };
 
 export function AdminCatalogTab() {
-  const {products, categories, saveProduct, deleteProduct, saveCategory, deleteCategory} =
-    useStore();
+  const {
+    products,
+    categories,
+    saveProduct,
+    duplicateProduct,
+    deleteProduct,
+    saveCategory,
+    deleteCategory,
+    uploadImageToImgBB,
+  } = useStore();
 
   const [subTab, setSubTab] = useState<'products' | 'categories'>('products');
   const [search, setSearch] = useState('');
@@ -57,6 +65,10 @@ export function AdminCatalogTab() {
   // Product Editor state
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [savingProduct, setSavingProduct] = useState(false);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+  const [multiUploadStatus, setMultiUploadStatus] = useState('');
+  const [multiUploading, setMultiUploading] = useState(false);
+  const multiFileRef = useRef<HTMLInputElement | null>(null);
   const [prodNotice, setProdNotice] = useState('');
   const [confirmDeleteProd, setConfirmDeleteProd] = useState<string | null>(null);
 
@@ -138,12 +150,106 @@ export function AdminCatalogTab() {
     setProdNotice('');
     try {
       await deleteProduct(id);
+      if (editingProduct?.id === id) {
+        setEditingProduct(null);
+      }
       setConfirmDeleteProd(null);
-      setProdNotice('Product deleted.');
+      setProdNotice('Product deleted permanently.');
     } catch (err) {
       setProdNotice(err instanceof Error ? err.message : 'Failed to delete product.');
     } finally {
       setSavingProduct(false);
+    }
+  };
+
+  const handleDuplicateProduct = async (product: Product) => {
+    setDuplicatingId(product.id);
+    setProdNotice('');
+    try {
+      const copy = await duplicateProduct(product);
+      setProdNotice(`Duplicated "${product.name}" as "${copy.name}".`);
+    } catch (err) {
+      setProdNotice(err instanceof Error ? err.message : 'Failed to duplicate product.');
+    } finally {
+      setDuplicatingId(null);
+    }
+  };
+
+  const handleMultiImgBBUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0 || !editingProduct) return;
+
+    const files = Array.from(fileList).filter(
+      (f) => f.type.startsWith('image/') && f.size <= 20 * 1024 * 1024,
+    );
+    if (files.length === 0) {
+      setMultiUploadStatus('Please select valid image files under 20 MB each.');
+      return;
+    }
+
+    setMultiUploading(true);
+    setMultiUploadStatus(`Uploading 1 of ${files.length} images to ImgBB...`);
+
+    const uploadedUrls: string[] = [];
+    const errors: string[] = [];
+
+    for (let i = 0; i < files.length; i++) {
+      setMultiUploadStatus(`Uploading ${i + 1} of ${files.length} images to ImgBB...`);
+      try {
+        const url = await uploadImageToImgBB(files[i]);
+        uploadedUrls.push(url);
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : `Failed ${files[i].name}`);
+      }
+    }
+
+    if (uploadedUrls.length > 0) {
+      setEditingProduct((prev) => {
+        if (!prev) return prev;
+        let nextPrimary = prev.image.trim();
+        const remainingUrls = [...uploadedUrls];
+        if (!nextPrimary) {
+          nextPrimary = remainingUrls.shift() || '';
+        }
+
+        const existingExtras = prev.gallery
+          .slice(1)
+          .filter((g) => g.src.trim() && g.src.trim() !== nextPrimary);
+
+        const nextPrimaryEntry = {
+          src: nextPrimary,
+          alt: prev.name || 'Product photo',
+          fallback: prev.fallbackImage || nextPrimary,
+        };
+
+        const appendedEntries = remainingUrls.map((url) => ({
+          src: url,
+          alt: prev.name || 'Product gallery photo',
+          fallback: prev.fallbackImage || nextPrimary,
+        }));
+
+        return {
+          ...prev,
+          image: nextPrimary,
+          fallbackImage: prev.fallbackImage || nextPrimary,
+          gallery: [nextPrimaryEntry, ...existingExtras, ...appendedEntries],
+        };
+      });
+    }
+
+    if (errors.length > 0) {
+      setMultiUploadStatus(
+        `Uploaded ${uploadedUrls.length}/${files.length}. Error: ${errors[0]}`,
+      );
+    } else {
+      setMultiUploadStatus(
+        `Successfully uploaded ${uploadedUrls.length} ${uploadedUrls.length === 1 ? 'photo' : 'photos'} to ImgBB.`,
+      );
+    }
+
+    setMultiUploading(false);
+    if (multiFileRef.current) {
+      multiFileRef.current.value = '';
     }
   };
 
@@ -445,42 +551,83 @@ export function AdminCatalogTab() {
                 />
               </div>
 
-              {/* Extra Gallery Photos */}
+              {/* Extra Gallery Photos & Multi-Upload */}
               <div className="rounded-md border border-[#0B3B2E]/10 bg-[#FAF8F4] p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#141A18]">
-                    Extra Gallery Photos (Optional)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const base =
-                        editingProduct.gallery.length > 0
-                          ? editingProduct.gallery
-                          : [
-                              {
-                                src: editingProduct.image,
-                                alt: editingProduct.name,
-                                fallback: editingProduct.fallbackImage,
-                              },
-                            ];
-                      setEditingProduct({
-                        ...editingProduct,
-                        gallery: [
-                          ...base,
-                          {
-                            src: '',
-                            alt: editingProduct.name,
-                            fallback: editingProduct.fallbackImage,
-                          },
-                        ],
-                      });
-                    }}
-                    className="text-xs font-semibold text-[#0B3B2E] hover:text-[#B8862D] cursor-pointer"
-                  >
-                    + Add Gallery Photo
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-bold text-[#141A18]">
+                      Product Gallery &amp; Multi-Image Upload (ImgBB)
+                    </span>
+                    <p className="text-[11px] text-[#55615C]">
+                      Select multiple photos at once to upload directly to ImgBB and add to this
+                      product’s gallery.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      ref={multiFileRef}
+                      type="file"
+                      multiple
+                      accept="image/*"
+                      onChange={handleMultiImgBBUpload}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={multiUploading}
+                      onClick={() => multiFileRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#0B3B2E] px-3 py-1.5 text-xs font-semibold text-[#FAF8F4] hover:bg-[#135342] disabled:opacity-60 cursor-pointer"
+                    >
+                      {multiUploading ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>Uploading...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Images className="h-3.5 w-3.5 text-[#D4A84B]" />
+                          <span>Upload Multiple Images (ImgBB)</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const base =
+                          editingProduct.gallery.length > 0
+                            ? editingProduct.gallery
+                            : [
+                                {
+                                  src: editingProduct.image,
+                                  alt: editingProduct.name,
+                                  fallback: editingProduct.fallbackImage,
+                                },
+                              ];
+                        setEditingProduct({
+                          ...editingProduct,
+                          gallery: [
+                            ...base,
+                            {
+                              src: '',
+                              alt: editingProduct.name,
+                              fallback: editingProduct.fallbackImage,
+                            },
+                          ],
+                        });
+                      }}
+                      className="rounded-md border border-[#0B3B2E]/20 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B3B2E] hover:bg-[#F2EDE3] cursor-pointer"
+                    >
+                      + Add Photo Slot
+                    </button>
+                  </div>
                 </div>
+
+                {multiUploadStatus && (
+                  <p className="rounded border border-[#0B3B2E]/15 bg-white px-3 py-1.5 text-[11px] font-medium text-[#0B3B2E]">
+                    {multiUploadStatus}
+                  </p>
+                )}
+
                 {editingProduct.gallery.slice(1).map((media, extraIdx) => {
                   const realIdx = extraIdx + 1;
                   return (
@@ -804,26 +951,55 @@ export function AdminCatalogTab() {
                     type="button"
                     onClick={() => {
                       setEditingProduct(product);
+                      setMultiUploadStatus('');
                       window.scrollTo({top: 0, behavior: 'smooth'});
                     }}
+                    title="Edit Product"
                     aria-label={`Edit ${product.name}`}
                     className="rounded-md border border-[#0B3B2E]/20 p-2 text-[#0B3B2E] hover:bg-[#F2EDE3] cursor-pointer"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
                   </button>
 
+                  <button
+                    type="button"
+                    disabled={duplicatingId === product.id}
+                    onClick={() => handleDuplicateProduct(product)}
+                    title="Duplicate Product"
+                    aria-label={`Duplicate ${product.name}`}
+                    className="rounded-md border border-[#B8862D]/40 p-2 text-[#8F651C] hover:bg-[#F2EDE3] disabled:opacity-50 cursor-pointer"
+                  >
+                    {duplicatingId === product.id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+
                   {confirmDeleteProd === product.id ? (
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteProduct(product.id)}
-                      className="rounded bg-red-600 px-2 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
-                    >
-                      Delete?
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={savingProduct}
+                        onClick={() => handleDeleteProduct(product.id)}
+                        className="rounded bg-red-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-red-700 cursor-pointer"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteProd(null)}
+                        aria-label="Cancel delete"
+                        className="rounded border border-[#0B3B2E]/20 p-1.5 text-[#55615C] hover:bg-[#F2EDE3] cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
                   ) : (
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteProd(product.id)}
+                      title="Delete Product"
                       aria-label={`Delete ${product.name}`}
                       className="rounded-md border border-red-200 p-2 text-red-600 hover:bg-red-50 cursor-pointer"
                     >

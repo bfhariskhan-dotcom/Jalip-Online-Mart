@@ -642,7 +642,7 @@ export function AdminContentTab() {
                     required
                     value={editingTest.role}
                     onChange={(e) => setEditingTest({...editingTest, role: e.target.value})}
-                    placeholder="e.g. Boutique Owner, Toba Tek Singh"
+                    placeholder="e.g. Boutique Owner, Tobah"
                     className="w-full rounded-md border border-[#0B3B2E]/20 bg-[#FAF8F4] px-3 py-2 text-xs"
                   />
                 </div>

@@ -1,15 +1,13 @@
-import {Database, Save} from 'lucide-react';
+import {Save} from 'lucide-react';
 import {FormEvent, useEffect, useState} from 'react';
 import {useStore} from '../../context/StoreContext';
 import {StoreSettings} from '../../data/products';
 import {ImageUploaderField} from './ImageUploaderField';
 
 export function AdminSettingsTab() {
-  const {settings, saveSettings, seedInitialStoreToFirestore} = useStore();
+  const {settings, saveSettings} = useStore();
   const [draft, setDraft] = useState<StoreSettings>(settings);
   const [saving, setSaving] = useState(false);
-  const [seeding, setSeeding] = useState(false);
-  const [confirmReseed, setConfirmReseed] = useState(false);
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
@@ -32,20 +30,6 @@ export function AdminSettingsTab() {
       setNotice(err instanceof Error ? err.message : 'Failed to save settings.');
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleReseed = async () => {
-    setSeeding(true);
-    setNotice('');
-    try {
-      await seedInitialStoreToFirestore();
-      setConfirmReseed(false);
-      setNotice('Store catalog, categories, banners, services, and testimonials synced to Firestore.');
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Failed to sync initial store data.');
-    } finally {
-      setSeeding(false);
     }
   };
 
@@ -153,7 +137,7 @@ export function AdminSettingsTab() {
           <h3 className="text-sm font-bold text-[#141A18] mb-3">Delivery Charges (PKR)</h3>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold mb-1">Free Toba Threshold</label>
+              <label className="block text-xs font-semibold mb-1">Free Tobah Threshold</label>
               <input
                 type="number"
                 min={0}
@@ -163,7 +147,7 @@ export function AdminSettingsTab() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Toba Delivery Fee</label>
+              <label className="block text-xs font-semibold mb-1">Tobah Delivery Fee</label>
               <input
                 type="number"
                 min={0}
@@ -254,46 +238,6 @@ export function AdminSettingsTab() {
           </button>
         </div>
       </form>
-
-      {/* Database Sync Utility */}
-      <div className="rounded-lg border border-[#B8862D]/30 bg-[#F2EDE3]/70 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h3 className="text-sm font-bold text-[#141A18]">Initial Catalog &amp; Content Sync</h3>
-          <p className="text-xs text-[#55615C]">
-            Seeds or restores the initial 30 products, 6 categories, hero slides, services, and
-            testimonials into Firestore.
-          </p>
-        </div>
-
-        {confirmReseed ? (
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleReseed}
-              disabled={seeding}
-              className="rounded-md bg-[#0B3B2E] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
-            >
-              {seeding ? 'Syncing...' : 'Confirm Sync'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmReseed(false)}
-              className="rounded-md border border-[#0B3B2E]/20 bg-white px-3 py-2 text-xs cursor-pointer"
-            >
-              Cancel
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setConfirmReseed(true)}
-            className="inline-flex items-center gap-2 rounded-md border border-[#0B3B2E]/25 bg-white px-4 py-2 text-xs font-semibold text-[#0B3B2E] hover:bg-[#FAF8F4] shrink-0 cursor-pointer"
-          >
-            <Database className="h-4 w-4 text-[#B8862D]" />
-            <span>Sync Default Catalog to Firestore</span>
-          </button>
-        )}
-      </div>
     </div>
   );
 }
