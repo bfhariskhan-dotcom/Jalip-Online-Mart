@@ -1,11 +1,4 @@
-export type CategoryId =
-  | 'all'
-  | 'beauty-creams'
-  | 'cosmetics'
-  | 'baby-care'
-  | 'hosiery-gifts'
-  | 'tailoring-lace'
-  | 'general-store';
+export type CategoryId = string;
 
 export interface ProductVariant {
   id: string;
@@ -17,7 +10,7 @@ export interface Product {
   id: string;
   slug: string;
   name: string;
-  category: Exclude<CategoryId, 'all'>;
+  category: string;
   categoryLabel: string;
   shopSource: 'Jalip Traders' | 'Raja Lace & General Store';
   price: number;
@@ -31,8 +24,105 @@ export interface Product {
   highlights: string[];
   specifications: {label: string; value: string}[];
   variants: ProductVariant[];
-  stockStatus: 'In Stock' | 'Best Seller' | 'Fresh Stock';
+  stockStatus: 'In Stock' | 'Best Seller' | 'Fresh Stock' | 'Out of Stock';
   featured?: boolean;
+  sortOrder?: number;
+}
+
+export interface HeroSlide {
+  id: string;
+  kicker: string;
+  headline: string;
+  subtitle: string;
+  image: string;
+  fallbackImage: string;
+  imageAlt: string;
+  ctaLabel: string;
+  ctaTo: string;
+  sortOrder?: number;
+}
+
+export interface Testimonial {
+  id: string;
+  name: string;
+  role: string;
+  quote: string;
+  sortOrder?: number;
+}
+
+export interface ServiceItem {
+  id: string;
+  number: string;
+  title: string;
+  iconName: 'Sparkles' | 'Scissors' | 'Gift' | 'Truck' | 'PackageCheck' | 'Store';
+  description: string;
+  highlights: string[];
+  sortOrder?: number;
+}
+
+export interface MarqueeItem {
+  label: string;
+  to: string;
+}
+
+export interface StoreSettings {
+  brandName: string;
+  address: string;
+  shortAddress: string;
+  phoneDisplay: string;
+  whatsappNumber: string;
+  hours: string;
+  facebookUrl: string;
+  tiktokUrl: string;
+  freeTobaThreshold: number;
+  tobaDeliveryFee: number;
+  nationwideDeliveryFee: number;
+  aboutHeadline: string;
+  aboutBodyOne: string;
+  aboutBodyTwo: string;
+  aboutImage?: string;
+  jalipTradersNote: string;
+  rajaLaceNote: string;
+  marqueeItems: MarqueeItem[];
+}
+
+export type OrderStatus = 'Pending' | 'Confirmed' | 'Dispatched' | 'Delivered' | 'Cancelled';
+
+export interface OrderLineItem {
+  productId: string;
+  name: string;
+  variantLabel: string;
+  unitPrice: number;
+  quantity: number;
+}
+
+export interface OrderRecord {
+  id: string;
+  orderNumber: string;
+  customerName: string;
+  phone: string;
+  city: string;
+  address: string;
+  notes?: string;
+  items: OrderLineItem[];
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+  status: OrderStatus;
+  createdAt?: unknown;
+}
+
+export type InquiryStatus = 'New' | 'Contacted' | 'Resolved';
+
+export interface InquiryRecord {
+  id: string;
+  source: 'Home' | 'Contact' | 'Services';
+  name: string;
+  phone: string;
+  subject?: string;
+  message: string;
+  status: InquiryStatus;
+  createdAt?: unknown;
 }
 
 export const STORE_INFO = {
@@ -51,6 +141,41 @@ export const STORE_INFO = {
   },
 };
 
+export const DEFAULT_SETTINGS: StoreSettings = {
+  brandName: 'Jalip Online Mart',
+  address: 'Near Karoli Chowk, Main Bazaar, Toba Tek Singh',
+  shortAddress: 'Near Karoli Chowk, Main Bazaar, Toba',
+  phoneDisplay: '0345-5288176',
+  whatsappNumber: '923455288176',
+  hours: 'Sat – Thu: 9:30 AM – 9:30 PM | Fri: 2:30 PM – 9:30 PM',
+  facebookUrl: 'https://www.facebook.com/share/1CPBDEAQkG/',
+  tiktokUrl: 'https://www.tiktok.com/@rajaghulamullahja?_r=1&_t=ZS-9CBnWp1yrw4',
+  freeTobaThreshold: 3000,
+  tobaDeliveryFee: 150,
+  nationwideDeliveryFee: 250,
+  aboutHeadline: 'Uniting Jalip Traders & Raja Lace Under One Trusted Name',
+  aboutBodyOne:
+    'Customers across Toba know our family counters firsthand: Jalip Traders for genuine beauty creams, skincare, cosmetics, and general merchandise, and Raja Lace & General Store near Karoli Chowk for bridal laces, tailoring materials, baby care, and hosiery gifts.',
+  aboutBodyTwo:
+    'By launching Jalip Online Mart, we made it effortless for families and boutiques to inspect products, confirm fair market prices in PKR, and place Cash on Delivery or WhatsApp orders from home.',
+  aboutImage:
+    'https://images.pexels.com/photos/5498225/pexels-photo-5498225.jpeg?auto=compress&cs=tinysrgb&w=1200',
+  jalipTradersNote:
+    'Beauty creams, serums, color cosmetics, daily general store staples, and curated gift hampers.',
+  rajaLaceNote:
+    'Bridal zari laces, tailoring trims, threads, baby essentials, and combed cotton hosiery.',
+  marqueeItems: [
+    {label: 'Beauty & Creams', to: '/shop?category=beauty-creams'},
+    {label: 'Cosmetics', to: '/shop?category=cosmetics'},
+    {label: 'Baby Care', to: '/shop?category=baby-care'},
+    {label: 'Hosiery & Gifts', to: '/shop?category=hosiery-gifts'},
+    {label: 'Tailoring & Lace', to: '/shop?category=tailoring-lace'},
+    {label: 'General Store', to: '/shop?category=general-store'},
+    {label: 'Jalip Traders Toba', to: '/about'},
+    {label: 'Raja Lace Near Karoli Chowk', to: '/contact'},
+  ],
+};
+
 const LOCAL_FALLBACKS = {
   heroBoutique: '/src/assets/images/hero_jalip_boutique_1797154200970.jpg',
   heroLace: '/src/assets/images/hero_lace_tailoring_1797154200061.jpg',
@@ -66,6 +191,7 @@ export interface CategoryMeta {
   summary: string;
   image: string;
   fallbackImage: string;
+  sortOrder?: number;
 }
 
 export const CATEGORIES: CategoryMeta[] = [
@@ -120,7 +246,7 @@ export const CATEGORIES: CategoryMeta[] = [
   },
 ];
 
-export const HERO_SLIDES = [
+export const HERO_SLIDES: HeroSlide[] = [
   {
     id: 'slide-mart',
     kicker: 'Jalip Traders · Raja Lace & General Store',
@@ -1319,13 +1445,14 @@ export const PRODUCTS: Product[] = [
   },
 ];
 
-export const TESTIMONIALS = [
+export const TESTIMONIALS: Testimonial[] = [
   {
     id: 't-1',
     name: 'Sanaullah Khan',
     role: 'Master Tailor, Main Bazaar Toba',
     quote:
       'I buy all my zari borders, milk-silk laces, and thread boxes from Raja Lace near Karoli Chowk. Their yardage quality and matching shades are always reliable.',
+    sortOrder: 1,
   },
   {
     id: 't-2',
@@ -1333,6 +1460,7 @@ export const TESTIMONIALS = [
     role: 'Home Buyer, Model Town Toba',
     quote:
       'Ordering beauty creams, baby lotion, and household packs through WhatsApp saves me a trip to the bazaar. Same-day delivery arrives neatly packed at fair shop rates.',
+    sortOrder: 2,
   },
   {
     id: 't-3',
@@ -1340,6 +1468,7 @@ export const TESTIMONIALS = [
     role: 'Shopkeeper, Rajana Road',
     quote:
       'Jalip Traders supplies genuine cosmetics and daily general store items at honest prices. Their wrapped hosiery gift boxes are our first choice for Eid and family weddings.',
+    sortOrder: 3,
   },
   {
     id: 't-4',
@@ -1347,6 +1476,60 @@ export const TESTIMONIALS = [
     role: 'Boutique Owner, Toba Tek Singh',
     quote:
       'Having both Jalip Traders and Raja Lace online makes checking prices and ordering bridal trims or gift hampers effortless.',
+    sortOrder: 4,
+  },
+];
+
+export const DEFAULT_SERVICES: ServiceItem[] = [
+  {
+    id: 'srv-1',
+    number: '01.',
+    title: 'Beauty & Cosmetics Consultation',
+    iconName: 'Sparkles',
+    description:
+      'Personalized skin-type recommendations for daily brightening creams, botanical serums, and bridal makeup essentials stocked at Jalip Traders.',
+    highlights: ['Verified sealed retail batches', 'Bridal vanity kit assembly', 'Shade & skin-tone guidance'],
+    sortOrder: 1,
+  },
+  {
+    id: 'srv-2',
+    number: '02.',
+    title: 'Bridal Lace & Tailoring Supply',
+    iconName: 'Scissors',
+    description:
+      'Dedicated counter at Raja Lace & General Store supplying antique zari borders, embroidered trims, satin ribbons, buttons, and mercerized threads.',
+    highlights: ['Custom yardage cuts', 'Matching thread & lace pairing', 'Master tailor bulk rates'],
+    sortOrder: 2,
+  },
+  {
+    id: 'srv-3',
+    number: '03.',
+    title: 'Custom Gift Boxes & Hampers',
+    iconName: 'Gift',
+    description:
+      'Thoughtful emerald-and-gold presentation boxes assembled to order for Eid, weddings, baby showers, and family celebrations.',
+    highlights: ['Hosiery, bath & beauty combinations', 'Ribbon wrapping & gift notes', 'Event & bulk family orders'],
+    sortOrder: 3,
+  },
+  {
+    id: 'srv-4',
+    number: '04.',
+    title: 'Toba Local & Nationwide COD',
+    iconName: 'Truck',
+    description:
+      'Same-day rider dispatch across Toba Tek Singh and reliable courier delivery across Pakistan with Cash on Delivery.',
+    highlights: ['Free delivery in Toba above Rs. 3,000', 'Same-day local dispatch before 5 PM', 'Counter pickup at Karoli Chowk'],
+    sortOrder: 4,
+  },
+  {
+    id: 'srv-5',
+    number: '05.',
+    title: 'Wholesale & Salon Restocking',
+    iconName: 'PackageCheck',
+    description:
+      'Consistent wholesale pricing and priority stock allocation for neighborhood general stores, beauty parlors, and tailoring boutiques.',
+    highlights: ['Competitive trade rates', 'Direct Jalip Traders sourcing', 'Weekly replenishment support'],
+    sortOrder: 5,
   },
 ];
 

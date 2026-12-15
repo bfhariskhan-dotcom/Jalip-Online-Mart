@@ -3,28 +3,30 @@ import {useEffect, useMemo, useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {DocumentMeta} from '../components/DocumentMeta';
 import {ProductCard} from '../components/ProductCard';
-import {CATEGORIES, CategoryId, PRODUCTS} from '../data/products';
+import {useStore} from '../context/StoreContext';
+import {CategoryId} from '../data/products';
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc';
 
 export function ShopPage() {
+  const {products, categories, settings} = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCategory = (searchParams.get('category') as CategoryId) || 'all';
 
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>(
-    CATEGORIES.some((c) => c.id === initialCategory) ? initialCategory : 'all',
+    categories.some((c) => c.id === initialCategory) ? initialCategory : 'all',
   );
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('featured');
 
   useEffect(() => {
     const paramCat = searchParams.get('category') as CategoryId | null;
-    if (paramCat && CATEGORIES.some((c) => c.id === paramCat)) {
+    if (paramCat && categories.some((c) => c.id === paramCat)) {
       setSelectedCategory(paramCat);
     } else if (!paramCat) {
       setSelectedCategory('all');
     }
-  }, [searchParams]);
+  }, [searchParams, categories]);
 
   const handleCategoryChange = (id: CategoryId) => {
     setSelectedCategory(id);
@@ -38,7 +40,7 @@ export function ShopPage() {
 
   const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = PRODUCTS.filter((p) => {
+    const list = products.filter((p) => {
       const matchesCat = selectedCategory === 'all' || p.category === selectedCategory;
       const matchesQuery =
         !q ||
@@ -56,14 +58,14 @@ export function ShopPage() {
       return [...list].sort((a, b) => b.price - a.price);
     }
     return list;
-  }, [selectedCategory, query, sortBy]);
+  }, [products, selectedCategory, query, sortBy]);
 
-  const activeCategoryMeta = CATEGORIES.find((c) => c.id === selectedCategory) ?? CATEGORIES[0];
+  const activeCategoryMeta = categories.find((c) => c.id === selectedCategory) ?? categories[0];
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 lg:py-16">
       <DocumentMeta
-        title={`${activeCategoryMeta.label} – Jalip Online Mart`}
+        title={`${activeCategoryMeta?.label ?? 'Shop'} – ${settings.brandName}`}
         description="Browse beauty creams, cosmetics, baby care, hosiery, gift sets, tailoring laces, and general store items at Jalip Online Mart."
       />
 
@@ -73,10 +75,10 @@ export function ShopPage() {
           Store Catalog
         </p>
         <h1 className="mt-2 text-3xl sm:text-4xl lg:text-5xl font-bold text-[#141A18]">
-          {activeCategoryMeta.label}
+          {activeCategoryMeta?.label ?? 'All Products'}
         </h1>
         <p className="mt-2 max-w-2xl text-sm sm:text-base text-[#55615C]">
-          {activeCategoryMeta.summary}
+          {activeCategoryMeta?.summary ?? ''}
         </p>
       </div>
 
@@ -117,7 +119,7 @@ export function ShopPage() {
 
         {/* Category Filter Tabs */}
         <div className="flex flex-wrap items-center gap-2">
-          {CATEGORIES.map((cat) => {
+          {categories.map((cat) => {
             const active = selectedCategory === cat.id;
             return (
               <button

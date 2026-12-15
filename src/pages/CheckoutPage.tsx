@@ -3,7 +3,8 @@ import {FormEvent, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {DocumentMeta} from '../components/DocumentMeta';
 import {useCart} from '../context/CartContext';
-import {formatPKR, STORE_INFO} from '../data/products';
+import {useStore} from '../context/StoreContext';
+import {formatPKR} from '../data/products';
 
 interface ConfirmedOrder {
   orderNumber: string;
@@ -17,37 +18,79 @@ interface ConfirmedOrder {
 
 export function CheckoutPage() {
   const {items, subtotal, clearCart} = useCart();
+  const {settings, submitOrder} = useStore();
 
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
   const [city, setCity] = useState('Toba Tek Singh');
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<ConfirmedOrder | null>(null);
 
   const isToba = city.trim().toLowerCase().includes('toba');
-  const deliveryFee = subtotal === 0 ? 0 : isToba && subtotal >= 3000 ? 0 : isToba ? 150 : 250;
+  const deliveryFee =
+    subtotal === 0
+      ? 0
+      : isToba && subtotal >= settings.freeTobaThreshold
+        ? 0
+        : isToba
+          ? settings.tobaDeliveryFee
+          : settings.nationwideDeliveryFee;
   const grandTotal = subtotal + deliveryFee;
+  const cleanWa = settings.whatsappNumber.replace(/\D/g, '');
 
-  const handlePlaceOrder = (e: FormEvent) => {
+  const handlePlaceOrder = async (e: FormEvent) => {
     e.preventDefault();
     if (items.length === 0 || !customerName.trim() || !phone.trim() || !address.trim()) return;
 
+    setSubmitting(true);
+    setSubmitError('');
+
     const orderNumber = `JM-${Math.floor(1000 + Math.random() * 9000)}`;
     const itemsSummary = items.map(
-      (item) => `${item.name} (${item.variantLabel}) x${item.quantity} — ${formatPKR(item.unitPrice * item.quantity)}`,
+      (item) =>
+        `${item.name} (${item.variantLabel}) x${item.quantity} — ${formatPKR(item.unitPrice * item.quantity)}`,
     );
 
-    setConfirmedOrder({
-      orderNumber,
-      customerName,
-      phone,
-      city,
-      address,
-      total: grandTotal,
-      itemsSummary,
-    });
-    clearCart();
+    try {
+      await submitOrder({
+        orderNumber,
+        customerName,
+        phone,
+        city,
+        address,
+        notes,
+        items: items.map((item) => ({
+          productId: item.productId,
+          name: item.name,
+          variantLabel: item.variantLabel,
+          unitPrice: item.unitPrice,
+          quantity: item.quantity,
+        })),
+        subtotal,
+        deliveryFee,
+        total: grandTotal,
+      });
+
+      setConfirmedOrder({
+        orderNumber,
+        customerName,
+        phone,
+        city,
+        address,
+        total: grandTotal,
+        itemsSummary,
+      });
+      clearCart();
+    } catch {
+      setSubmitError(
+        'Could not submit order to server right now. Please check your details or order directly via WhatsApp.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (confirmedOrder) {
@@ -58,20 +101,20 @@ export function CheckoutPage() {
     return (
       <div className="mx-auto max-w-2xl px-4 sm:px-6 lg:px-8 py-16">
         <DocumentMeta
-          title={`Order #${confirmedOrder.orderNumber} Confirmed – Jalip Online Mart`}
-          description="Your Cash on Delivery order at Jalip Online Mart is confirmed."
+          title={`Order #${confirmedOrder.orderNumber} Confirmed – ${settings.brandName}`}
+          description={`Your Cash on Delivery order at ${settings.brandName} is confirmed.`}
         />
         <div className="rounded-lg border border-[#0B3B2E]/15 bg-white p-8 shadow-sm">
           <div className="text-center">
             <CheckCircle2 className="mx-auto h-12 w-12 text-[#0B3B2E]" />
-            <p className="mt-3 font-sans font-semibold tabular-nums text-xs font-semibold uppercase tracking-widest text-[#B8862D]">
+            <p className="mt-3 font-sans text-xs font-semibold uppercase tracking-widest text-[#B8862D]">
               Cash on Delivery
             </p>
             <h1 className="mt-1 text-2xl sm:text-3xl font-bold text-[#141A18]">
               Order #{confirmedOrder.orderNumber} Confirmed
             </h1>
             <p className="mt-2 text-sm text-[#55615C]">
-              Preparing your parcel at Jalip Online Mart, Main Bazaar, Toba.
+              Saved &amp; preparing your parcel at {settings.brandName}, Main Bazaar, Toba.
             </p>
           </div>
 
@@ -80,7 +123,9 @@ export function CheckoutPage() {
               <div>
                 <p className="text-xs text-[#55615C]">Recipient</p>
                 <p className="font-semibold text-[#141A18]">{confirmedOrder.customerName}</p>
-                <p className="font-sans font-semibold tabular-nums text-xs text-[#47544F]">{confirmedOrder.phone}</p>
+                <p className="font-sans font-semibold tabular-nums text-xs text-[#47544F]">
+                  {confirmedOrder.phone}
+                </p>
               </div>
               <div>
                 <p className="text-xs text-[#55615C]">Delivery Destination</p>
@@ -100,14 +145,16 @@ export function CheckoutPage() {
               ))}
               <div className="flex items-center justify-between border-t border-[#0B3B2E]/10 pt-2.5 font-semibold text-[#0B3B2E]">
                 <span>Total Payable (COD)</span>
-                <span className="font-sans font-semibold tabular-nums tabular-nums">{formatPKR(confirmedOrder.total)}</span>
+                <span className="font-sans font-semibold tabular-nums">
+                  {formatPKR(confirmedOrder.total)}
+                </span>
               </div>
             </div>
           </div>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <a
-              href={`${STORE_INFO.whatsappHref}?text=${waText}`}
+              href={`https://wa.me/${cleanWa}?text=${waText}`}
               target="_blank"
               rel="noopener noreferrer"
               className="rounded-md bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-opacity"
@@ -129,8 +176,8 @@ export function CheckoutPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
       <DocumentMeta
-        title="Checkout – Jalip Online Mart"
-        description="Complete your Cash on Delivery order at Jalip Online Mart."
+        title={`Checkout – ${settings.brandName}`}
+        description={`Complete your Cash on Delivery order at ${settings.brandName}.`}
       />
 
       <h1 className="text-3xl sm:text-4xl font-bold text-[#141A18]">Cash on Delivery Checkout</h1>
@@ -170,6 +217,7 @@ export function CheckoutPage() {
                   id="co-name"
                   type="text"
                   required
+                  minLength={2}
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="Recipient full name"
@@ -185,6 +233,7 @@ export function CheckoutPage() {
                   id="co-phone"
                   type="tel"
                   required
+                  minLength={7}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="03XX-XXXXXXX"
@@ -201,6 +250,7 @@ export function CheckoutPage() {
                 id="co-city"
                 type="text"
                 required
+                minLength={2}
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 className="w-full rounded-md border border-[#0B3B2E]/20 bg-[#FAF8F4] px-3.5 py-2.5 text-sm focus:border-[#0B3B2E] focus:bg-white focus:outline-none"
@@ -215,6 +265,7 @@ export function CheckoutPage() {
                 id="co-address"
                 rows={3}
                 required
+                minLength={5}
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="House / Shop number, Mohalla / Street, nearby landmark"
@@ -244,11 +295,18 @@ export function CheckoutPage() {
               </span>
             </div>
 
+            {submitError && (
+              <p className="rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                {submitError}
+              </p>
+            )}
+
             <button
               type="submit"
-              className="w-full rounded-md bg-[#0B3B2E] px-6 py-3.5 text-sm font-semibold text-[#FAF8F4] hover:bg-[#135342] transition-colors cursor-pointer"
+              disabled={submitting}
+              className="w-full rounded-md bg-[#0B3B2E] px-6 py-3.5 text-sm font-semibold text-[#FAF8F4] hover:bg-[#135342] disabled:opacity-60 transition-colors cursor-pointer"
             >
-              Confirm COD Order · {formatPKR(grandTotal)}
+              {submitting ? 'Confirming Order...' : `Confirm COD Order · ${formatPKR(grandTotal)}`}
             </button>
           </form>
 

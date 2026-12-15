@@ -1,14 +1,16 @@
 import {ArrowRight, Award, MapPin, Store} from 'lucide-react';
 import {Link} from 'react-router-dom';
 import {DocumentMeta} from '../components/DocumentMeta';
-import {STORE_INFO} from '../data/products';
+import {useStore} from '../context/StoreContext';
 
 export function AboutPage() {
+  const {settings} = useStore();
+
   return (
     <div>
       <DocumentMeta
-        title="About Us – Jalip Online Mart"
-        description="Learn about Jalip Online Mart, uniting Jalip Traders and Raja Lace & General Store near Karoli Chowk, Main Bazaar, Toba."
+        title={`About Us – ${settings.brandName}`}
+        description={`Learn about ${settings.brandName}, uniting Jalip Traders and Raja Lace & General Store ${settings.shortAddress}.`}
       />
 
       {/* Editorial Header */}
@@ -18,11 +20,11 @@ export function AboutPage() {
             Our Heritage &amp; Stores
           </p>
           <h1 className="mt-3 max-w-3xl text-3xl sm:text-4xl lg:text-5xl font-bold leading-tight">
-            Uniting Jalip Traders &amp; Raja Lace Under One Trusted Name
+            {settings.aboutHeadline}
           </h1>
           <p className="mt-4 max-w-2xl text-base text-[#D3E0DA] leading-relaxed">
-            Rooted in the heart of Main Bazaar near Karoli Chowk, Toba Tek Singh, Jalip Online Mart
-            brings decades of neighborhood retail trust into a clear, dependable online storefront.
+            Rooted in {settings.address}, {settings.brandName} brings decades of neighborhood retail
+            trust into a clear, dependable online storefront.
           </p>
         </div>
       </section>
@@ -33,8 +35,11 @@ export function AboutPage() {
           <div className="lg:col-span-6">
             <div className="h-full min-h-[340px] overflow-hidden rounded-lg border border-[#0B3B2E]/10 bg-[#F2EDE3]">
               <img
-                src="https://images.pexels.com/photos/5498225/pexels-photo-5498225.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                alt="Jalip Online Mart retail store aisles and stocked shelves"
+                src={
+                  settings.aboutImage ||
+                  'https://images.pexels.com/photos/5498225/pexels-photo-5498225.jpeg?auto=compress&cs=tinysrgb&w=1200'
+                }
+                alt={`${settings.brandName} retail store aisles and stocked shelves`}
                 referrerPolicy="no-referrer"
                 onError={(e) => {
                   e.currentTarget.src = '/src/assets/images/hero_jalip_boutique_1797154200970.jpg';
@@ -48,26 +53,15 @@ export function AboutPage() {
             <h2 className="text-2xl sm:text-3xl font-bold text-[#141A18]">
               Built on Everyday Reliability in Toba
             </h2>
-            <p className="text-base leading-relaxed text-[#47544F]">
-              Customers across Toba know our family counters firsthand:{' '}
-              <strong className="font-semibold text-[#141A18]">Jalip Traders</strong> for genuine
-              beauty creams, skincare, cosmetics, and general merchandise, and{' '}
-              <strong className="font-semibold text-[#141A18]">Raja Lace &amp; General Store</strong>{' '}
-              near Karoli Chowk for bridal laces, tailoring materials, baby care, and hosiery gifts.
-            </p>
-            <p className="text-base leading-relaxed text-[#47544F]">
-              By launching <strong className="font-semibold text-[#141A18]">Jalip Online Mart</strong>,
-              we made it effortless for families and boutiques to inspect products, confirm fair
-              market prices in PKR, and place Cash on Delivery or WhatsApp orders from home.
-            </p>
+            <p className="text-base leading-relaxed text-[#47544F]">{settings.aboutBodyOne}</p>
+            <p className="text-base leading-relaxed text-[#47544F]">{settings.aboutBodyTwo}</p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-3 border-t border-[#0B3B2E]/10">
               <div className="rounded-lg border border-[#0B3B2E]/10 bg-white p-5">
                 <Store className="h-5 w-5 text-[#0B3B2E]" />
                 <h3 className="mt-3 text-base font-bold text-[#141A18]">Jalip Traders</h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-[#55615C]">
-                  Beauty creams, serums, color cosmetics, daily general store staples, and curated
-                  gift hampers.
+                  {settings.jalipTradersNote}
                 </p>
               </div>
 
@@ -77,8 +71,7 @@ export function AboutPage() {
                   Raja Lace &amp; General Store
                 </h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-[#55615C]">
-                  Bridal zari laces, tailoring trims, threads, baby essentials, and combed cotton
-                  hosiery.
+                  {settings.rajaLaceNote}
                 </p>
               </div>
             </div>
@@ -96,9 +89,9 @@ export function AboutPage() {
             <div>
               <h2 className="text-xl font-bold text-[#141A18]">Visit Us in Main Bazaar, Toba</h2>
               <p className="mt-1 text-sm text-[#47544F]">
-                Raja Lace &amp; General Store / Jalip Traders, {STORE_INFO.shortAddress} · Phone:{' '}
+                Raja Lace &amp; General Store / Jalip Traders, {settings.shortAddress} · Phone:{' '}
                 <span className="font-sans font-bold tabular-nums text-[#0B3B2E]">
-                  {STORE_INFO.phoneDisplay}
+                  {settings.phoneDisplay}
                 </span>
               </p>
             </div>

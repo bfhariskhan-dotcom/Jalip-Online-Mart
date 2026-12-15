@@ -13,13 +13,15 @@ import {DocumentMeta} from '../components/DocumentMeta';
 import {ProductCard} from '../components/ProductCard';
 import {WhatsAppGlyph} from '../components/SocialIcons';
 import {useCart} from '../context/CartContext';
-import {formatPKR, PRODUCTS, STORE_INFO} from '../data/products';
+import {useStore} from '../context/StoreContext';
+import {formatPKR} from '../data/products';
 
 export function ProductDetailPage() {
   const {slug} = useParams<{slug: string}>();
   const {addToCart} = useCart();
+  const {products, settings} = useStore();
 
-  const product = PRODUCTS.find((p) => p.slug === slug);
+  const product = products.find((p) => p.slug === slug);
 
   const [selectedGalleryIdx, setSelectedGalleryIdx] = useState(0);
   const [selectedVariantId, setSelectedVariantId] = useState('');
@@ -30,7 +32,7 @@ export function ProductDetailPage() {
   useEffect(() => {
     if (product) {
       setSelectedGalleryIdx(0);
-      setSelectedVariantId(product.variants[0]?.id ?? '');
+      setSelectedVariantId(product.variants[0]?.id ?? 'std');
       setQuantity(1);
       setActiveTab('details');
       setAddedFeedback(false);
@@ -41,8 +43,8 @@ export function ProductDetailPage() {
     return (
       <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-24 text-center">
         <DocumentMeta
-          title="Product Not Found – Jalip Online Mart"
-          description="The requested product could not be found in Jalip Online Mart."
+          title={`Product Not Found – ${settings.brandName}`}
+          description={`The requested product could not be found in ${settings.brandName}.`}
         />
         <h1 className="text-3xl font-bold text-[#141A18]">Product Not Found</h1>
         <p className="mt-3 text-base text-[#55615C]">
@@ -58,18 +60,21 @@ export function ProductDetailPage() {
     );
   }
 
-  const activeVariant =
-    product.variants.find((v) => v.id === selectedVariantId) ?? product.variants[0];
+  const variants =
+    product.variants.length > 0
+      ? product.variants
+      : [{id: 'std', label: product.unit || 'Standard', priceOffset: 0}];
+  const activeVariant = variants.find((v) => v.id === selectedVariantId) ?? variants[0];
   const finalUnitPrice = Math.max(0, product.price + (activeVariant?.priceOffset ?? 0));
-  const activeMedia = product.gallery[selectedGalleryIdx] ?? {
+  const activeMedia = product.gallery?.[selectedGalleryIdx] ?? {
     src: product.image,
     alt: product.name,
     fallback: product.fallbackImage,
   };
 
-  const relatedProducts = PRODUCTS.filter(
-    (p) => p.id !== product.id && (p.category === product.category || p.featured),
-  ).slice(0, 4);
+  const relatedProducts = products
+    .filter((p) => p.id !== product.id && (p.category === product.category || p.featured))
+    .slice(0, 4);
 
   const handleAddToBag = () => {
     addToCart(product, activeVariant, quantity);
@@ -77,14 +82,15 @@ export function ProductDetailPage() {
     window.setTimeout(() => setAddedFeedback(false), 1800);
   };
 
-  const whatsappDirectUrl = `${STORE_INFO.whatsappHref}?text=${encodeURIComponent(
-    `Assalam-o-Alaikum Jalip Online Mart! I want to order:\nProduct: ${product.name}\nOption: ${activeVariant.label}\nQuantity: ${quantity}\nPrice: ${formatPKR(finalUnitPrice * quantity)}`,
+  const cleanWa = settings.whatsappNumber.replace(/\D/g, '');
+  const whatsappDirectUrl = `https://wa.me/${cleanWa}?text=${encodeURIComponent(
+    `Assalam-o-Alaikum ${settings.brandName}! I want to order:\nProduct: ${product.name}\nOption: ${activeVariant.label}\nQuantity: ${quantity}\nPrice: ${formatPKR(finalUnitPrice * quantity)}`,
   )}`;
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       <DocumentMeta
-        title={`${product.name} – Jalip Online Mart`}
+        title={`${product.name} – ${settings.brandName}`}
         description={product.shortDescription}
       />
 
@@ -198,7 +204,7 @@ export function ProductDetailPage() {
               Select Option
             </label>
             <div className="flex flex-wrap gap-2.5">
-              {product.variants.map((variant) => {
+              {variants.map((variant) => {
                 const selected = variant.id === activeVariant.id;
                 return (
                   <button
@@ -356,13 +362,14 @@ export function ProductDetailPage() {
                   <p>
                     Available for direct counter pickup at{' '}
                     <strong className="text-[#141A18]">
-                      Raja Lace &amp; General Store / Jalip Traders, {STORE_INFO.shortAddress}
+                      Raja Lace &amp; General Store / Jalip Traders, {settings.shortAddress}
                     </strong>
                     .
                   </p>
                   <p>
                     Orders placed before 5:00 PM qualify for same-day local rider delivery in Toba
-                    Tek Singh. Complimentary local delivery on orders above Rs. 3,000.
+                    Tek Singh. Complimentary local delivery on orders above{' '}
+                    {formatPKR(settings.freeTobaThreshold)}.
                   </p>
                 </div>
               )}

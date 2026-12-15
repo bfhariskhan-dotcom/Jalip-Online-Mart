@@ -1,5 +1,5 @@
 import {Package, ShoppingBag} from 'lucide-react';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {useCart} from '../context/CartContext';
 import {formatPKR, Product} from '../data/products';
@@ -13,10 +13,15 @@ export function ProductCard({product}: ProductCardProps) {
   const [imgSrc, setImgSrc] = useState(product.image);
   const [imgFailed, setImgFailed] = useState(false);
 
-  const defaultVariant = product.variants[0];
+  useEffect(() => {
+    setImgSrc(product.image);
+    setImgFailed(false);
+  }, [product.image]);
+
+  const defaultVariant = product.variants[0] ?? {id: 'std', label: product.unit || 'Standard', priceOffset: 0};
 
   const handleImgError = () => {
-    if (imgSrc !== product.fallbackImage) {
+    if (product.fallbackImage && imgSrc !== product.fallbackImage) {
       setImgSrc(product.fallbackImage);
     } else {
       setImgFailed(true);

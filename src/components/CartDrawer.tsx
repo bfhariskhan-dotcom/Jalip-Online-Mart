@@ -1,24 +1,27 @@
 import {Minus, Plus, ShoppingBag, Trash2, X, ArrowRight} from 'lucide-react';
 import {Link} from 'react-router-dom';
 import {useCart} from '../context/CartContext';
-import {formatPKR, STORE_INFO} from '../data/products';
+import {useStore} from '../context/StoreContext';
+import {formatPKR} from '../data/products';
 
 export function CartDrawer() {
   const {items, isDrawerOpen, closeDrawer, updateQuantity, removeItem, subtotal, totalItems} =
     useCart();
+  const {settings} = useStore();
 
   if (!isDrawerOpen) return null;
 
-  const freeShippingThreshold = 3000;
+  const freeShippingThreshold = settings.freeTobaThreshold;
   const remaining = Math.max(0, freeShippingThreshold - subtotal);
+  const cleanWa = settings.whatsappNumber.replace(/\D/g, '');
 
   const buildWhatsAppOrder = () => {
     const lines = items.map(
       (item, idx) =>
         `${idx + 1}. ${item.name} (${item.variantLabel}) x${item.quantity} = ${formatPKR(item.unitPrice * item.quantity)}`,
     );
-    const text = `Assalam-o-Alaikum Jalip Online Mart!\nI would like to order:\n${lines.join('\n')}\n\nSubtotal: ${formatPKR(subtotal)}`;
-    return `${STORE_INFO.whatsappHref}?text=${encodeURIComponent(text)}`;
+    const text = `Assalam-o-Alaikum ${settings.brandName}!\nI would like to order:\n${lines.join('\n')}\n\nSubtotal: ${formatPKR(subtotal)}`;
+    return `https://wa.me/${cleanWa}?text=${encodeURIComponent(text)}`;
   };
 
   return (

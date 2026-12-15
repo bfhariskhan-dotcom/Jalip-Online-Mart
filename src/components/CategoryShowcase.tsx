@@ -1,9 +1,10 @@
 import {ArrowRight} from 'lucide-react';
 import {Link} from 'react-router-dom';
-import {CATEGORIES} from '../data/products';
+import {useStore} from '../context/StoreContext';
 
 export function CategoryShowcase() {
-  const departments = CATEGORIES.filter((c) => c.id !== 'all');
+  const {categories} = useStore();
+  const departments = categories.filter((c) => c.id !== 'all');
 
   return (
     <section
@@ -29,7 +30,6 @@ export function CategoryShowcase() {
         </Link>
       </div>
 
-      {/* 2 cards per row on mobile, 3 on tablet, 6 on desktop */}
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
         {departments.map((cat) => (
           <Link
@@ -44,7 +44,7 @@ export function CategoryShowcase() {
                 loading="lazy"
                 referrerPolicy="no-referrer"
                 onError={(e) => {
-                  if (e.currentTarget.src !== cat.fallbackImage) {
+                  if (cat.fallbackImage && e.currentTarget.src !== cat.fallbackImage) {
                     e.currentTarget.src = cat.fallbackImage;
                   }
                 }}

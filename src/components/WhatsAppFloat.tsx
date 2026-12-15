@@ -1,14 +1,21 @@
-import {STORE_INFO} from '../data/products';
+import {useLocation} from 'react-router-dom';
+import {useStore} from '../context/StoreContext';
 import {WhatsAppGlyph} from './SocialIcons';
 
 export function WhatsAppFloat() {
+  const {pathname} = useLocation();
+  const {settings} = useStore();
+
+  if (pathname.startsWith('/admin')) return null;
+
+  const cleanPhone = settings.whatsappNumber.replace(/\D/g, '');
   const message = encodeURIComponent(
-    'Assalam-o-Alaikum Jalip Online Mart, I would like to inquire about your products.',
+    `Assalam-o-Alaikum ${settings.brandName}, I would like to inquire about your products.`,
   );
 
   return (
     <a
-      href={`${STORE_INFO.whatsappHref}?text=${message}`}
+      href={`https://wa.me/${cleanPhone}?text=${message}`}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Chat on WhatsApp"

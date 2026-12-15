@@ -2,12 +2,13 @@ import {ChevronDown, Menu, ShoppingBag, X} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import {Link, useLocation} from 'react-router-dom';
 import {useCart} from '../context/CartContext';
-import {CATEGORIES} from '../data/products';
+import {useStore} from '../context/StoreContext';
 import {BrandLogo} from './BrandLogo';
 
 export function Navbar() {
   const {pathname} = useLocation();
   const {totalItems, openDrawer} = useCart();
+  const {categories} = useStore();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [desktopDropdownOpen, setDesktopDropdownOpen] = useState(false);
   const [mobileCollectionOpen, setMobileCollectionOpen] = useState(false);
@@ -36,7 +37,6 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 w-full border-b border-[#0B3B2E]/10 bg-[#FAF8F4]/95 backdrop-blur-md">
       <div className="mx-auto flex h-16 md:h-20 w-full max-w-7xl items-center justify-between gap-3 md:gap-8 px-4 sm:px-6 lg:px-8">
-        {/* Zone 1: Brand Logo (JM crest only on mobile, full mark on desktop) */}
         <Link
           to="/"
           onClick={() => setMobileOpen(false)}
@@ -45,7 +45,6 @@ export function Navbar() {
           <BrandLogo variant="header" />
         </Link>
 
-        {/* Zone 2: Clean single-line navigation links + Collection dropdown */}
         <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-7">
           <Link
             to="/"
@@ -57,7 +56,6 @@ export function Navbar() {
             Home
           </Link>
 
-          {/* Collection Dropdown */}
           <div
             ref={dropdownRef}
             className="relative"
@@ -83,7 +81,7 @@ export function Navbar() {
             {desktopDropdownOpen && (
               <div className="absolute left-0 top-full pt-2.5 w-60 z-50">
                 <div className="rounded-lg border border-[#0B3B2E]/12 bg-white p-2 shadow-xl">
-                  {CATEGORIES.map((cat) => (
+                  {categories.map((cat) => (
                     <Link
                       key={cat.id}
                       to={cat.id === 'all' ? '/shop' : `/shop?category=${cat.id}`}
@@ -129,7 +127,6 @@ export function Navbar() {
           </Link>
         </nav>
 
-        {/* Zone 3: Icon-Only Bag Button + 3-Line Mobile Menu Toggle */}
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
@@ -155,7 +152,6 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Mobile Navigation Drawer with Collection Dropdown */}
       {mobileOpen && (
         <nav
           aria-label="Mobile Navigation"
@@ -193,7 +189,7 @@ export function Navbar() {
 
               {mobileCollectionOpen && (
                 <div className="mt-1 ml-3 border-l border-[#0B3B2E]/15 pl-3 space-y-1">
-                  {CATEGORIES.map((cat) => (
+                  {categories.map((cat) => (
                     <Link
                       key={cat.id}
                       to={cat.id === 'all' ? '/shop' : `/shop?category=${cat.id}`}

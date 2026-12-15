@@ -1,15 +1,19 @@
-import {MapPin, Phone, Clock} from 'lucide-react';
+import {MapPin, Phone, Clock, Lock} from 'lucide-react';
 import {Link} from 'react-router-dom';
-import {STORE_INFO} from '../data/products';
+import {useStore} from '../context/StoreContext';
 import {BrandLogo} from './BrandLogo';
 import {SocialIcons} from './SocialIcons';
 
 export function Footer() {
+  const {categories, settings} = useStore();
+  const departments = categories.filter((c) => c.id !== 'all');
+  const telHref = `tel:+${settings.whatsappNumber.replace(/\D/g, '')}`;
+
   return (
     <footer className="bg-[#07281F] text-[#E6ECE9] border-t border-[#B8862D]/25">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12">
-          {/* Column 1: JM Crest Logo ONLY (no text beside or after JM) + Short Store Description */}
+          {/* Column 1: JM Crest Logo ONLY */}
           <div className="lg:col-span-4 space-y-5">
             <Link
               to="/"
@@ -22,7 +26,6 @@ export function Footer() {
               authentic beauty creams, cosmetics, baby essentials, hosiery, gift sets, and fine
               tailoring laces.
             </p>
-            {/* Original colorful social icons only (1 Facebook, 1 TikTok, 1 WhatsApp) */}
             <SocialIcons size="md" className="pt-1" />
           </div>
 
@@ -60,60 +63,22 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Column 3: Departments */}
+          {/* Column 3: Dynamic Departments */}
           <div className="lg:col-span-3 space-y-4">
             <h3 className="text-sm font-semibold tracking-wider uppercase text-[#D4A84B] font-sans">
               Collection
             </h3>
             <ul className="space-y-2.5 text-sm">
-              <li>
-                <Link
-                  to="/shop?category=beauty-creams"
-                  className="text-[#D4DFDA] hover:text-[#D4A84B] transition-colors"
-                >
-                  Beauty &amp; Creams
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/shop?category=cosmetics"
-                  className="text-[#D4DFDA] hover:text-[#D4A84B] transition-colors"
-                >
-                  Cosmetics
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/shop?category=baby-care"
-                  className="text-[#D4DFDA] hover:text-[#D4A84B] transition-colors"
-                >
-                  Baby Care
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/shop?category=hosiery-gifts"
-                  className="text-[#D4DFDA] hover:text-[#D4A84B] transition-colors"
-                >
-                  Hosiery &amp; Gifts
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/shop?category=tailoring-lace"
-                  className="text-[#D4DFDA] hover:text-[#D4A84B] transition-colors"
-                >
-                  Tailoring &amp; Lace
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/shop?category=general-store"
-                  className="text-[#D4DFDA] hover:text-[#D4A84B] transition-colors"
-                >
-                  General Store
-                </Link>
-              </li>
+              {departments.map((cat) => (
+                <li key={cat.id}>
+                  <Link
+                    to={`/shop?category=${cat.id}`}
+                    className="text-[#D4DFDA] hover:text-[#D4A84B] transition-colors"
+                  >
+                    {cat.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -126,21 +91,21 @@ export function Footer() {
               <div className="flex items-start gap-2.5">
                 <MapPin className="h-4 w-4 text-[#D4A84B] shrink-0 mt-0.5" />
                 <span>
-                  Raja Lace &amp; General Store / Jalip Traders, {STORE_INFO.shortAddress}
+                  Raja Lace &amp; General Store / Jalip Traders, {settings.shortAddress}
                 </span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Phone className="h-4 w-4 text-[#D4A84B] shrink-0" />
                 <a
-                  href={STORE_INFO.phoneHref}
+                  href={telHref}
                   className="font-sans font-semibold tabular-nums hover:text-[#D4A84B] transition-colors"
                 >
-                  {STORE_INFO.phoneDisplay}
+                  {settings.phoneDisplay}
                 </a>
               </div>
               <div className="flex items-start gap-2.5">
                 <Clock className="h-4 w-4 text-[#D4A84B] shrink-0 mt-0.5" />
-                <span className="text-xs leading-relaxed text-[#B2C2BB]">{STORE_INFO.hours}</span>
+                <span className="text-xs leading-relaxed text-[#B2C2BB]">{settings.hours}</span>
               </div>
             </div>
           </div>
@@ -150,7 +115,18 @@ export function Footer() {
           <p>
             © {new Date().getFullYear()} Jalip Traders &amp; Raja Lace &amp; General Store, Toba.
           </p>
-          <p className="font-sans font-medium tabular-nums">Cash on Delivery · Main Bazaar, Toba</p>
+          <div className="flex items-center gap-5">
+            <span className="font-sans font-medium tabular-nums">
+              Cash on Delivery · Main Bazaar, Toba
+            </span>
+            <Link
+              to="/admin"
+              className="inline-flex items-center gap-1 text-[#9BB0A7] hover:text-[#D4A84B] transition-colors"
+            >
+              <Lock className="h-3 w-3" />
+              <span>Admin</span>
+            </Link>
+          </div>
         </div>
       </div>
     </footer>

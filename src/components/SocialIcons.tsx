@@ -1,4 +1,4 @@
-import {STORE_INFO} from '../data/products';
+import {useStore} from '../context/StoreContext';
 
 interface SocialIconsProps {
   size?: 'sm' | 'md';
@@ -7,17 +7,18 @@ interface SocialIconsProps {
 
 /**
  * Original, colorful social media brand icons ONLY (1 Facebook, 1 TikTok, 1 WhatsApp).
- * Never add social media names or text beside these icons.
+ * Links are dynamically controlled from StoreContext / Admin Panel.
  */
 export function SocialIcons({size = 'md', className = ''}: SocialIconsProps) {
+  const {settings} = useStore();
   const boxClass = size === 'sm' ? 'w-9 h-9' : 'w-10 h-10';
   const iconClass = size === 'sm' ? 'w-5 h-5' : 'w-5 h-5';
+  const whatsappUrl = `https://wa.me/${settings.whatsappNumber.replace(/\D/g, '')}`;
 
   return (
     <div className={`flex items-center gap-3 ${className}`}>
-      {/* Official Facebook Color Icon */}
       <a
-        href={STORE_INFO.socials.facebook}
+        href={settings.facebookUrl}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Facebook"
@@ -32,9 +33,8 @@ export function SocialIcons({size = 'md', className = ''}: SocialIconsProps) {
         </svg>
       </a>
 
-      {/* Official TikTok Multi-Color Brand Icon */}
       <a
-        href={STORE_INFO.socials.tiktok}
+        href={settings.tiktokUrl}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="TikTok"
@@ -58,9 +58,8 @@ export function SocialIcons({size = 'md', className = ''}: SocialIconsProps) {
         </svg>
       </a>
 
-      {/* Official WhatsApp Color Icon */}
       <a
-        href={STORE_INFO.whatsappHref}
+        href={whatsappUrl}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="WhatsApp"

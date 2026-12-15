@@ -1,70 +1,60 @@
-import {Gift, PackageCheck, Scissors, Sparkles, Truck, CheckCircle2} from 'lucide-react';
+import {CheckCircle2, Gift, PackageCheck, Scissors, Sparkles, Store, Truck} from 'lucide-react';
 import {FormEvent, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {DocumentMeta} from '../components/DocumentMeta';
-import {STORE_INFO} from '../data/products';
+import {useStore} from '../context/StoreContext';
+import {ServiceItem} from '../data/products';
 
-const SERVICES = [
-  {
-    number: '01.',
-    title: 'Beauty & Cosmetics Consultation',
-    icon: Sparkles,
-    description:
-      'Personalized skin-type recommendations for daily brightening creams, botanical serums, and bridal makeup essentials stocked at Jalip Traders.',
-    highlights: ['Verified sealed retail batches', 'Bridal vanity kit assembly', 'Shade & skin-tone guidance'],
-  },
-  {
-    number: '02.',
-    title: 'Bridal Lace & Tailoring Supply',
-    icon: Scissors,
-    description:
-      'Dedicated counter at Raja Lace & General Store supplying antique zari borders, embroidered trims, satin ribbons, buttons, and mercerized threads.',
-    highlights: ['Custom yardage cuts', 'Matching thread & lace pairing', 'Master tailor bulk rates'],
-  },
-  {
-    number: '03.',
-    title: 'Custom Gift Boxes & Hampers',
-    icon: Gift,
-    description:
-      'Thoughtful emerald-and-gold presentation boxes assembled to order for Eid, weddings, baby showers, and family celebrations.',
-    highlights: ['Hosiery, bath & beauty combinations', 'Ribbon wrapping & gift notes', 'Event & bulk family orders'],
-  },
-  {
-    number: '04.',
-    title: 'Toba Local & Nationwide COD',
-    icon: Truck,
-    description:
-      'Same-day rider dispatch across Toba Tek Singh and reliable courier delivery across Pakistan with Cash on Delivery.',
-    highlights: ['Free delivery in Toba above Rs. 3,000', 'Same-day local dispatch before 5 PM', 'Counter pickup at Karoli Chowk'],
-  },
-  {
-    number: '05.',
-    title: 'Wholesale & Salon Restocking',
-    icon: PackageCheck,
-    description:
-      'Consistent wholesale pricing and priority stock allocation for neighborhood general stores, beauty parlors, and tailoring boutiques.',
-    highlights: ['Competitive trade rates', 'Direct Jalip Traders sourcing', 'Weekly replenishment support'],
-  },
-];
+const ICON_MAP: Record<ServiceItem['iconName'], typeof Sparkles> = {
+  Sparkles,
+  Scissors,
+  Gift,
+  Truck,
+  PackageCheck,
+  Store,
+};
 
 export function ServicesPage() {
+  const {services, settings, submitInquiry} = useStore();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [serviceType, setServiceType] = useState('Bridal Lace & Tailoring Supply');
+  const [serviceType, setServiceType] = useState(
+    services[1]?.title || services[0]?.title || 'Bridal Lace & Tailoring Supply',
+  );
   const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const cleanWa = settings.whatsappNumber.replace(/\D/g, '');
+  const waHref = `https://wa.me/${cleanWa}`;
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !phone.trim()) return;
-    setSubmitted(true);
+    setSubmitting(true);
+    setError('');
+    try {
+      await submitInquiry({
+        source: 'Services',
+        name,
+        phone,
+        subject: serviceType,
+        message: notes.trim() || `Requested quote for ${serviceType}`,
+      });
+      setSubmitted(true);
+    } catch {
+      setError('Could not save your request right now. Please message us via WhatsApp.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div>
       <DocumentMeta
-        title="Services – Jalip Online Mart"
-        description="Explore retail delivery, bridal lace tailoring supplies, custom gift hampers, and wholesale restocking at Jalip Online Mart Toba."
+        title={`Services – ${settings.brandName}`}
+        description={`Explore retail delivery, bridal lace tailoring supplies, custom gift hampers, and wholesale restocking at ${settings.brandName}.`}
       />
 
       {/* Page Hero */}
@@ -87,16 +77,16 @@ export function ServicesPage() {
       {/* Services Grid */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16">
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 lg:gap-8">
-          {SERVICES.map((service) => {
-            const Icon = service.icon;
+          {services.map((service) => {
+            const Icon = ICON_MAP[service.iconName] ?? Sparkles;
             return (
               <div
-                key={service.title}
+                key={service.id}
                 className="flex flex-col justify-between rounded-lg border border-[#0B3B2E]/12 bg-white p-7 shadow-xs transition-transform duration-200 hover:-translate-y-1 hover:shadow-md"
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="font-sans font-semibold tabular-nums text-sm font-semibold text-[#B8862D]">
+                    <span className="font-sans tabular-nums text-sm font-semibold text-[#B8862D]">
                       {service.number}
                     </span>
                     <Icon className="h-5 w-5 text-[#0B3B2E]" />
@@ -107,14 +97,16 @@ export function ServicesPage() {
                   </p>
                 </div>
 
-                <ul className="mt-6 pt-5 border-t border-[#0B3B2E]/10 space-y-2 text-xs font-medium text-[#141A18]">
-                  {service.highlights.map((item) => (
-                    <li key={item} className="flex items-center gap-2">
-                      <span className="h-1.5 w-1.5 rounded-xs bg-[#B8862D] shrink-0" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
+                {service.highlights && service.highlights.length > 0 && (
+                  <ul className="mt-6 pt-5 border-t border-[#0B3B2E]/10 space-y-2 text-xs font-medium text-[#141A18]">
+                    {service.highlights.map((item) => (
+                      <li key={item} className="flex items-center gap-2">
+                        <span className="h-1.5 w-1.5 rounded-xs bg-[#B8862D] shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             );
           })}
@@ -130,8 +122,8 @@ export function ServicesPage() {
               </h2>
               <p className="mt-2.5 text-sm leading-relaxed text-[#47544F]">
                 Browse our ready-to-ship collection online or call our counter directly at{' '}
-                <span className="font-sans font-semibold tabular-nums font-semibold text-[#0B3B2E]">
-                  {STORE_INFO.phoneDisplay}
+                <span className="font-sans font-semibold tabular-nums text-[#0B3B2E]">
+                  {settings.phoneDisplay}
                 </span>{' '}
                 for custom dye-matching and gift packing.
               </p>
@@ -144,7 +136,7 @@ export function ServicesPage() {
                 Open Shop
               </Link>
               <a
-                href={STORE_INFO.whatsappHref}
+                href={waHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="rounded-md border border-[#0B3B2E]/25 bg-white px-5 py-2.5 text-xs font-semibold text-[#0B3B2E] hover:bg-[#FAF8F4] transition-colors"
@@ -175,12 +167,13 @@ export function ServicesPage() {
                 Inquiry Recorded for {name}
               </h3>
               <p className="mt-2 text-sm text-[#55615C]">
-                Our counter team will contact you at <span className="font-sans font-semibold tabular-nums">{phone}</span>. For
-                urgent same-day service, forward your request straight to our WhatsApp desk.
+                Our counter team will contact you at{' '}
+                <span className="font-sans font-semibold tabular-nums">{phone}</span>. For urgent
+                same-day service, forward your request straight to our WhatsApp desk.
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <a
-                  href={`${STORE_INFO.whatsappHref}?text=${encodeURIComponent(
+                  href={`${waHref}?text=${encodeURIComponent(
                     `Assalam-o-Alaikum, I submitted a ${serviceType} inquiry.\nName: ${name}\nPhone: ${phone}\nNotes: ${notes}`,
                   )}`}
                   target="_blank"
@@ -204,7 +197,10 @@ export function ServicesPage() {
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="mt-8 space-y-5 rounded-lg border border-[#0B3B2E]/10 bg-[#FAF8F4] p-6 sm:p-8">
+            <form
+              onSubmit={handleSubmit}
+              className="mt-8 space-y-5 rounded-lg border border-[#0B3B2E]/10 bg-[#FAF8F4] p-6 sm:p-8"
+            >
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
                   <label htmlFor="srv-name" className="block text-xs font-semibold text-[#141A18] mb-1.5">
@@ -214,6 +210,7 @@ export function ServicesPage() {
                     id="srv-name"
                     type="text"
                     required
+                    minLength={2}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Ayesha Tariq"
@@ -228,10 +225,11 @@ export function ServicesPage() {
                     id="srv-phone"
                     type="tel"
                     required
+                    minLength={7}
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="03XX-XXXXXXX"
-                    className="w-full rounded-md border border-[#0B3B2E]/20 bg-white px-3.5 py-2.5 text-sm font-mono focus:border-[#0B3B2E] focus:outline-none"
+                    className="w-full rounded-md border border-[#0B3B2E]/20 bg-white px-3.5 py-2.5 text-sm font-sans font-semibold tabular-nums focus:border-[#0B3B2E] focus:outline-none"
                   />
                 </div>
               </div>
@@ -246,8 +244,8 @@ export function ServicesPage() {
                   onChange={(e) => setServiceType(e.target.value)}
                   className="w-full rounded-md border border-[#0B3B2E]/20 bg-white px-3.5 py-2.5 text-sm focus:border-[#0B3B2E] focus:outline-none"
                 >
-                  {SERVICES.map((s) => (
-                    <option key={s.title} value={s.title}>
+                  {services.map((s) => (
+                    <option key={s.id} value={s.title}>
                       {s.title}
                     </option>
                   ))}
@@ -268,11 +266,18 @@ export function ServicesPage() {
                 />
               </div>
 
+              {error && (
+                <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                  {error}
+                </p>
+              )}
+
               <button
                 type="submit"
-                className="w-full rounded-md bg-[#0B3B2E] px-6 py-3 text-sm font-semibold text-[#FAF8F4] hover:bg-[#135342] transition-colors cursor-pointer"
+                disabled={submitting}
+                className="w-full rounded-md bg-[#0B3B2E] px-6 py-3 text-sm font-semibold text-[#FAF8F4] hover:bg-[#135342] disabled:opacity-60 transition-colors cursor-pointer"
               >
-                Submit Service Request
+                {submitting ? 'Submitting Request...' : 'Submit Service Request'}
               </button>
             </form>
           )}

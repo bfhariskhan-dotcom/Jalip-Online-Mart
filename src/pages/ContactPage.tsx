@@ -1,27 +1,49 @@
-import {Clock, MapPin, Phone, CheckCircle2, Store} from 'lucide-react';
+import {CheckCircle2, Clock, MapPin, Phone, Store} from 'lucide-react';
 import {FormEvent, useState} from 'react';
 import {DocumentMeta} from '../components/DocumentMeta';
 import {SocialIcons} from '../components/SocialIcons';
-import {STORE_INFO} from '../data/products';
+import {useStore} from '../context/StoreContext';
 
 export function ContactPage() {
+  const {settings, submitInquiry} = useStore();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const cleanWa = settings.whatsappNumber.replace(/\D/g, '');
+  const telHref = `tel:+${cleanWa}`;
+  const waHref = `https://wa.me/${cleanWa}`;
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !phone.trim() || !message.trim()) return;
-    setSent(true);
+    setSubmitting(true);
+    setError('');
+    try {
+      await submitInquiry({
+        source: 'Contact',
+        name,
+        phone,
+        subject,
+        message,
+      });
+      setSent(true);
+    } catch {
+      setError('Could not save your inquiry right now. Please message us directly via WhatsApp.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div>
       <DocumentMeta
-        title="Contact Us – Jalip Online Mart"
-        description="Contact Jalip Online Mart at Raja Lace & General Store, Near Karoli Chowk, Main Bazaar, Toba. Call 0345-5288176."
+        title={`Contact Us – ${settings.brandName}`}
+        description={`Contact ${settings.brandName} at Raja Lace & General Store, ${settings.shortAddress}. Call ${settings.phoneDisplay}.`}
       />
 
       {/* Page Header */}
@@ -55,7 +77,7 @@ export function ContactPage() {
                   <p className="mt-1 text-sm text-[#47544F] leading-relaxed">
                     Raja Lace &amp; General Store
                     <br />
-                    Near Karoli Chowk, Main Bazaar, Toba
+                    {settings.address}
                   </p>
                 </div>
               </div>
@@ -79,10 +101,10 @@ export function ContactPage() {
                 <div>
                   <h2 className="text-base font-bold text-[#141A18]">Phone &amp; WhatsApp</h2>
                   <a
-                    href={STORE_INFO.phoneHref}
-                    className="mt-1 inline-block font-sans font-semibold tabular-nums text-base font-semibold text-[#0B3B2E] hover:text-[#B8862D] transition-colors"
+                    href={telHref}
+                    className="mt-1 inline-block font-sans font-semibold tabular-nums text-base text-[#0B3B2E] hover:text-[#B8862D] transition-colors"
                   >
-                    {STORE_INFO.phoneDisplay}
+                    {settings.phoneDisplay}
                   </a>
                 </div>
               </div>
@@ -93,7 +115,7 @@ export function ContactPage() {
                 </div>
                 <div>
                   <h2 className="text-base font-bold text-[#141A18]">Store Hours</h2>
-                  <p className="mt-1 text-sm text-[#47544F] leading-relaxed">{STORE_INFO.hours}</p>
+                  <p className="mt-1 text-sm text-[#47544F] leading-relaxed">{settings.hours}</p>
                 </div>
               </div>
 
@@ -115,15 +137,15 @@ export function ContactPage() {
               {sent ? (
                 <div className="mt-8 rounded-lg border border-[#0B3B2E]/15 bg-[#FAF8F4] p-7 text-center">
                   <CheckCircle2 className="mx-auto h-10 w-10 text-[#0B3B2E]" />
-                  <h3 className="mt-3 text-xl font-bold text-[#141A18]">Message Ready</h3>
+                  <h3 className="mt-3 text-xl font-bold text-[#141A18]">Message Saved</h3>
                   <p className="mt-2 text-sm text-[#55615C]">
-                    Thank you, {name}. You can also forward this message directly to our WhatsApp
-                    desk for immediate counter response.
+                    Thank you, {name}. Our team has received your inquiry and you can also forward it
+                    to our WhatsApp desk for immediate counter response.
                   </p>
                   <div className="mt-6 flex flex-wrap justify-center gap-3">
                     <a
-                      href={`${STORE_INFO.whatsappHref}?text=${encodeURIComponent(
-                        `Assalam-o-Alaikum Jalip Online Mart!\nName: ${name}\nPhone: ${phone}\nSubject: ${subject || 'General Inquiry'}\nMessage: ${message}`,
+                      href={`${waHref}?text=${encodeURIComponent(
+                        `Assalam-o-Alaikum ${settings.brandName}!\nName: ${name}\nPhone: ${phone}\nSubject: ${subject || 'General Inquiry'}\nMessage: ${message}`,
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -157,6 +179,7 @@ export function ContactPage() {
                         id="contact-name"
                         type="text"
                         required
+                        minLength={2}
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="Your name"
@@ -171,6 +194,7 @@ export function ContactPage() {
                         id="contact-phone"
                         type="tel"
                         required
+                        minLength={7}
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="03XX-XXXXXXX"
@@ -201,6 +225,7 @@ export function ContactPage() {
                       id="contact-msg"
                       rows={5}
                       required
+                      minLength={2}
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       placeholder="How can Jalip Traders or Raja Lace help you today?"
@@ -208,11 +233,18 @@ export function ContactPage() {
                     />
                   </div>
 
+                  {error && (
+                    <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                      {error}
+                    </p>
+                  )}
+
                   <button
                     type="submit"
-                    className="w-full rounded-md bg-[#0B3B2E] px-6 py-3.5 text-sm font-semibold text-[#FAF8F4] hover:bg-[#135342] transition-colors cursor-pointer"
+                    disabled={submitting}
+                    className="w-full rounded-md bg-[#0B3B2E] px-6 py-3.5 text-sm font-semibold text-[#FAF8F4] hover:bg-[#135342] disabled:opacity-60 transition-colors cursor-pointer"
                   >
-                    Send Inquiry
+                    {submitting ? 'Sending Inquiry...' : 'Send Inquiry'}
                   </button>
                 </form>
               )}

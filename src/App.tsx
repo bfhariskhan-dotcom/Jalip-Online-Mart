@@ -6,7 +6,9 @@ import {Footer} from './components/Footer';
 import {Navbar} from './components/Navbar';
 import {WhatsAppFloat} from './components/WhatsAppFloat';
 import {CartProvider} from './context/CartContext';
+import {StoreProvider} from './context/StoreContext';
 import {AboutPage} from './pages/AboutPage';
+import {AdminPage} from './pages/AdminPage';
 import {CheckoutPage} from './pages/CheckoutPage';
 import {ContactPage} from './pages/ContactPage';
 import {HomePage} from './pages/HomePage';
@@ -24,29 +26,32 @@ function ScrollToTop() {
 
 export default function App() {
   return (
-    <CartProvider>
-      <BrowserRouter>
-        <ScrollToTop />
-        <CursorEffects />
-        <div className="flex min-h-screen flex-col bg-[#FAF8F4] text-[#141A18]">
-          <Navbar />
-          <main className="flex-1">
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/shop" element={<ShopPage />} />
-              <Route path="/product/:slug" element={<ProductDetailPage />} />
-              <Route path="/services" element={<ServicesPage />} />
-              <Route path="/about" element={<AboutPage />} />
-              <Route path="/contact" element={<ContactPage />} />
-              <Route path="/checkout" element={<CheckoutPage />} />
-              <Route path="*" element={<HomePage />} />
-            </Routes>
-          </main>
-          <Footer />
-          <CartDrawer />
-          <WhatsAppFloat />
-        </div>
-      </BrowserRouter>
-    </CartProvider>
+    <StoreProvider>
+      <CartProvider>
+        <BrowserRouter>
+          <ScrollToTop />
+          <CursorEffects />
+          <div className="flex min-h-screen flex-col bg-[#FAF8F4] text-[#141A18]">
+            <Navbar />
+            <main className="flex-1">
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/shop" element={<ShopPage />} />
+                <Route path="/product/:slug" element={<ProductDetailPage />} />
+                <Route path="/services" element={<ServicesPage />} />
+                <Route path="/about" element={<AboutPage />} />
+                <Route path="/contact" element={<ContactPage />} />
+                <Route path="/checkout" element={<CheckoutPage />} />
+                <Route path="/admin" element={<AdminPage />} />
+                <Route path="*" element={<HomePage />} />
+              </Routes>
+            </main>
+            <Footer />
+            <CartDrawer />
+            <WhatsAppFloat />
+          </div>
+        </BrowserRouter>
+      </CartProvider>
+    </StoreProvider>
   );
 }

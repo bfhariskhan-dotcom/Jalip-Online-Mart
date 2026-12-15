@@ -1,18 +1,38 @@
 import {CheckCircle2, Clock, MapPin, Phone, Store} from 'lucide-react';
 import {FormEvent, useState} from 'react';
-import {STORE_INFO} from '../data/products';
+import {useStore} from '../context/StoreContext';
 import {SocialIcons} from './SocialIcons';
 
 export function HomeContactSection() {
+  const {settings, submitInquiry} = useStore();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const cleanWa = settings.whatsappNumber.replace(/\D/g, '');
+  const telHref = `tel:+${cleanWa}`;
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !phone.trim() || !message.trim()) return;
-    setSent(true);
+    setSubmitting(true);
+    setError('');
+    try {
+      await submitInquiry({
+        source: 'Home',
+        name,
+        phone,
+        message,
+      });
+      setSent(true);
+    } catch {
+      setError('Could not save inquiry right now. Please message us on WhatsApp directly.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -22,7 +42,6 @@ export function HomeContactSection() {
       className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 lg:py-20"
     >
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-stretch">
-        {/* Store Details Column */}
         <div className="lg:col-span-5 flex flex-col justify-between rounded-lg border border-[#0B3B2E]/12 bg-white p-6 sm:p-8 shadow-xs space-y-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#B8862D]">
@@ -40,7 +59,7 @@ export function HomeContactSection() {
               <MapPin className="h-5 w-5 text-[#0B3B2E] shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold text-[#141A18]">Address</p>
-                <p>Raja Lace &amp; General Store, {STORE_INFO.shortAddress}</p>
+                <p>Raja Lace &amp; General Store, {settings.shortAddress}</p>
               </div>
             </div>
 
@@ -57,10 +76,10 @@ export function HomeContactSection() {
               <div>
                 <p className="font-semibold text-[#141A18]">Phone &amp; WhatsApp</p>
                 <a
-                  href={STORE_INFO.phoneHref}
+                  href={telHref}
                   className="font-sans font-bold tabular-nums text-[#0B3B2E] hover:text-[#B8862D] transition-colors"
                 >
-                  {STORE_INFO.phoneDisplay}
+                  {settings.phoneDisplay}
                 </a>
               </div>
             </div>
@@ -69,7 +88,7 @@ export function HomeContactSection() {
               <Clock className="h-5 w-5 text-[#0B3B2E] shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold text-[#141A18]">Hours</p>
-                <p className="text-xs leading-relaxed">{STORE_INFO.hours}</p>
+                <p className="text-xs leading-relaxed">{settings.hours}</p>
               </div>
             </div>
           </div>
@@ -79,7 +98,6 @@ export function HomeContactSection() {
           </div>
         </div>
 
-        {/* Quick Inquiry Form Column */}
         <div className="lg:col-span-7 rounded-lg border border-[#0B3B2E]/12 bg-white p-6 sm:p-8 shadow-xs">
           <h3 className="text-xl sm:text-2xl font-bold text-[#141A18]">Quick Store Inquiry</h3>
           <p className="mt-1.5 text-sm text-[#55615C]">
@@ -89,13 +107,16 @@ export function HomeContactSection() {
           {sent ? (
             <div className="mt-6 rounded-lg border border-[#0B3B2E]/15 bg-[#FAF8F4] p-7 text-center">
               <CheckCircle2 className="mx-auto h-10 w-10 text-[#0B3B2E]" />
-              <h4 className="mt-3 text-lg font-bold text-[#141A18]">Inquiry Ready, {name}</h4>
+              <h4 className="mt-3 text-lg font-bold text-[#141A18]">
+                Message Saved, {name}
+              </h4>
               <p className="mt-1.5 text-sm text-[#55615C]">
-                Send this straight to our store WhatsApp desk for an immediate counter reply.
+                Your inquiry has been saved to our store desk. You can also send it directly on
+                WhatsApp for an instant reply.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
                 <a
-                  href={`${STORE_INFO.whatsappHref}?text=${encodeURIComponent(
+                  href={`https://wa.me/${cleanWa}?text=${encodeURIComponent(
                     `Assalam-o-Alaikum!\nName: ${name}\nPhone: ${phone}\nMessage: ${message}`,
                   )}`}
                   target="_blank"
@@ -120,6 +141,11 @@ export function HomeContactSection() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+              {error && (
+                <div className="rounded-md border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
+                  {error}
+                </div>
+              )}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="home-c-name" className="block text-xs font-semibold text-[#141A18] mb-1.5">
@@ -168,9 +194,10 @@ export function HomeContactSection() {
 
               <button
                 type="submit"
-                className="w-full rounded-md bg-[#0B3B2E] px-6 py-3 text-sm font-semibold text-[#FAF8F4] hover:bg-[#135342] transition-colors cursor-pointer"
+                disabled={submitting}
+                className="w-full rounded-md bg-[#0B3B2E] px-6 py-3 text-sm font-semibold text-[#FAF8F4] hover:bg-[#135342] disabled:opacity-60 transition-colors cursor-pointer"
               >
-                Send Message
+                {submitting ? 'Sending...' : 'Send Message'}
               </button>
             </form>
           )}

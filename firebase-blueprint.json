@@ -1,0 +1,177 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Retail product item displayed in Jalip Online Mart",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "slug": { "type": "string", "maxLength": 160 },
+        "name": { "type": "string", "maxLength": 180 },
+        "category": { "type": "string", "maxLength": 64 },
+        "categoryLabel": { "type": "string", "maxLength": 80 },
+        "shopSource": { "type": "string", "maxLength": 80 },
+        "price": { "type": "number" },
+        "compareAtPrice": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 80 },
+        "image": { "type": "string", "maxLength": 1000 },
+        "fallbackImage": { "type": "string", "maxLength": 1000 },
+        "shortDescription": { "type": "string", "maxLength": 400 },
+        "description": { "type": "string", "maxLength": 3000 },
+        "stockStatus": { "type": "string", "maxLength": 40 },
+        "featured": { "type": "boolean" },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "slug", "name", "category", "categoryLabel", "shopSource", "price", "unit", "image", "shortDescription", "description", "stockStatus"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Store department / collection category",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "label": { "type": "string", "maxLength": 80 },
+        "summary": { "type": "string", "maxLength": 300 },
+        "image": { "type": "string", "maxLength": 1000 },
+        "fallbackImage": { "type": "string", "maxLength": 1000 },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "label", "summary", "image"]
+    },
+    "HeroSlide": {
+      "title": "HeroSlide",
+      "description": "Homepage full-width hero banner slide",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "kicker": { "type": "string", "maxLength": 120 },
+        "headline": { "type": "string", "maxLength": 180 },
+        "subtitle": { "type": "string", "maxLength": 400 },
+        "image": { "type": "string", "maxLength": 1000 },
+        "fallbackImage": { "type": "string", "maxLength": 1000 },
+        "imageAlt": { "type": "string", "maxLength": 200 },
+        "ctaLabel": { "type": "string", "maxLength": 60 },
+        "ctaTo": { "type": "string", "maxLength": 200 },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "headline", "subtitle", "image", "ctaLabel", "ctaTo"]
+    },
+    "Testimonial": {
+      "title": "Testimonial",
+      "description": "Verified customer testimonial shown on homepage",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "name": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "maxLength": 120 },
+        "quote": { "type": "string", "maxLength": 600 },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "name", "role", "quote"]
+    },
+    "ServiceItem": {
+      "title": "ServiceItem",
+      "description": "Store service listed on the Services page",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "number": { "type": "string", "maxLength": 16 },
+        "title": { "type": "string", "maxLength": 120 },
+        "iconName": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 500 },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "number", "title", "description"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Global site settings, contact info, delivery fees, marquee, and About copy",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "maxLength": 100 },
+        "address": { "type": "string", "maxLength": 240 },
+        "shortAddress": { "type": "string", "maxLength": 140 },
+        "phoneDisplay": { "type": "string", "maxLength": 40 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "hours": { "type": "string", "maxLength": 160 },
+        "facebookUrl": { "type": "string", "maxLength": 300 },
+        "tiktokUrl": { "type": "string", "maxLength": 300 },
+        "freeTobaThreshold": { "type": "number" },
+        "tobaDeliveryFee": { "type": "number" },
+        "nationwideDeliveryFee": { "type": "number" },
+        "aboutHeadline": { "type": "string", "maxLength": 180 },
+        "aboutBodyOne": { "type": "string", "maxLength": 1000 },
+        "aboutBodyTwo": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["brandName", "address", "shortAddress", "phoneDisplay", "whatsappNumber", "hours"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer Cash on Delivery order saved to Firestore",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "city": { "type": "string", "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "subtotal": { "type": "number" },
+        "deliveryFee": { "type": "number" },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["Pending", "Confirmed", "Dispatched", "Delivered", "Cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderNumber", "customerName", "phone", "city", "address", "items", "subtotal", "deliveryFee", "total", "status", "createdAt"]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Customer contact or service quote request saved to Firestore",
+      "type": "object",
+      "properties": {
+        "source": { "type": "string", "enum": ["Home", "Contact", "Services"] },
+        "name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "subject": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["New", "Contacted", "Resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["source", "name", "phone", "message", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Publicly readable catalog products managed by Admin"
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Store categories managed by Admin"
+    },
+    "/heroSlides/{slideId}": {
+      "schema": { "$ref": "#/entities/HeroSlide" },
+      "description": "Homepage hero banner slides managed by Admin"
+    },
+    "/testimonials/{testimonialId}": {
+      "schema": { "$ref": "#/entities/Testimonial" },
+      "description": "Homepage customer testimonials managed by Admin"
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceItem" },
+      "description": "Services page cards managed by Admin"
+    },
+    "/storeSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Global site settings managed by Admin"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer COD orders (public create with strict validation; admin-only read/update/delete)"
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Customer contact & service inquiries (public create with strict validation; admin-only read/update/delete)"
+    }
+  }
+}
