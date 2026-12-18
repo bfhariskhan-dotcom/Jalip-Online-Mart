@@ -1,9 +1,11 @@
 import {CheckCircle2, Gift, PackageCheck, Scissors, Sparkles, Store, Truck} from 'lucide-react';
 import {FormEvent, useState} from 'react';
 import {Link} from 'react-router-dom';
+import {Breadcrumbs, buildBreadcrumbSchema} from '../components/Breadcrumbs';
 import {DocumentMeta} from '../components/DocumentMeta';
 import {useStore} from '../context/StoreContext';
 import {ServiceItem} from '../data/products';
+import {trackGenerateLead} from '../lib/analytics';
 
 const ICON_MAP: Record<ServiceItem['iconName'], typeof Sparkles> = {
   Sparkles,
@@ -42,6 +44,7 @@ export function ServicesPage() {
         subject: serviceType,
         message: notes.trim() || `Requested quote for ${serviceType}`,
       });
+      trackGenerateLead('Services');
       setSubmitted(true);
     } catch {
       setError('Could not save your request right now. Please message us via WhatsApp.');
@@ -50,16 +53,45 @@ export function ServicesPage() {
     }
   };
 
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const breadcrumbItems = [{label: 'Home', to: '/'}, {label: 'Services'}];
+  const servicesSchema = [
+    buildBreadcrumbSchema(breadcrumbItems, origin),
+    {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name: `${settings.brandName} Services`,
+      itemListElement: services.map((s, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        item: {
+          '@type': 'Service',
+          name: s.title,
+          description: s.description,
+          provider: {
+            '@type': 'Store',
+            name: settings.brandName,
+          },
+          areaServed: 'Tobah & Nationwide Pakistan',
+        },
+      })),
+    },
+  ];
+
   return (
     <div>
       <DocumentMeta
         title={`Services – ${settings.brandName}`}
         description={`Explore retail delivery, bridal lace tailoring supplies, custom gift hampers, and wholesale restocking at ${settings.brandName}.`}
+        keywords="bridal lace dyeing Tobah, tailoring lace supply, gift hamper packing, wholesale cosmetics Tobah, Jalip Online Mart services"
+        canonicalPath="/services"
+        schema={servicesSchema}
       />
 
       {/* Page Hero */}
-      <section className="bg-[#0B3B2E] text-[#FAF8F4] py-16 lg:py-20">
+      <section className="bg-[#0B3B2E] text-[#FAF8F4] py-14 lg:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <Breadcrumbs items={breadcrumbItems} inverted className="mb-5" />
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D4A84B]">
             Retail, Tailoring &amp; Wholesale Services
           </p>

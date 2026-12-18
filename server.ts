@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import dotenv from 'dotenv';
-import express, {Request, Response} from 'express';
+import express from 'express';
+import type {Request, Response} from 'express';
 import fs from 'fs';
 import path from 'path';
 import {fileURLToPath} from 'url';
@@ -93,14 +94,185 @@ async function verifyAdminFirebaseToken(token: string): Promise<string> {
   return payload.sub;
 }
 
+const BUNDLED_CATEGORY_IDS = [
+  'beauty-creams',
+  'cosmetics',
+  'baby-care',
+  'hosiery-gifts',
+  'tailoring-lace',
+  'general-store',
+];
+
+let sitemapCache: {xml: string; expiresAt: number} | null = null;
+
+function getRequestBaseUrl(req: Request): string {
+  const configured = process.env.APP_URL?.trim().replace(/\/+$/, '');
+  if (configured && /^https?:\/\//i.test(configured) && !configured.includes('MY_APP_URL')) {
+    return configured;
+  }
+  const forwardedProto = (req.headers['x-forwarded-proto'] as string | undefined)?.split(',')[0]?.trim();
+  const proto = forwardedProto || req.protocol || 'https';
+  const host = (req.headers['x-forwarded-host'] as string | undefined)?.split(',')[0]?.trim() || req.get('host') || 'localhost:3000';
+  return `${proto}://${host}`;
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function extractBundledSlugs(): string[] {
+  try {
+    const filePath = path.resolve(__dirname, 'src/data/products.ts');
+    const source = fs.readFileSync(filePath, 'utf8');
+    const matches = source.matchAll(/\bslug:\s*'([a-z0-9-]+)'/g);
+    const set = new Set<string>();
+    for (const m of matches) {
+      if (m[1]) set.add(m[1]);
+    }
+    return Array.from(set);
+  } catch {
+    return [];
+  }
+}
+
+async function fetchFirestoreSitemapEntries(): Promise<{
+  categoryIds: string[];
+  productSlugs: string[];
+}> {
+  const categoryIds = new Set<string>(BUNDLED_CATEGORY_IDS);
+  const productSlugs = new Set<string>();
+
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 2500);
+
+    const [prodRes, catRes] = await Promise.all([
+      fetch(
+        `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/products?pageSize=500`,
+        {signal: controller.signal},
+      ),
+      fetch(
+        `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/categories?pageSize=100`,
+        {signal: controller.signal},
+      ),
+    ]);
+    clearTimeout(timeoutId);
+
+    if (prodRes.ok) {
+      const prodJson = (await prodRes.json()) as {
+        documents?: Array<{fields?: {slug?: {stringValue?: string}}}>;
+      };
+      for (const doc of prodJson.documents || []) {
+        const slug = doc.fields?.slug?.stringValue?.trim();
+        if (slug) productSlugs.add(slug);
+      }
+    }
+
+    if (catRes.ok) {
+      const catJson = (await catRes.json()) as {
+        documents?: Array<{fields?: {id?: {stringValue?: string}}}>;
+      };
+      for (const doc of catJson.documents || []) {
+        const id = doc.fields?.id?.stringValue?.trim();
+        if (id && id !== 'all') categoryIds.add(id);
+      }
+    }
+  } catch {
+    // Fall back gracefully to bundled product slugs
+  }
+
+  if (productSlugs.size === 0) {
+    for (const slug of extractBundledSlugs()) {
+      productSlugs.add(slug);
+    }
+  }
+
+  return {
+    categoryIds: Array.from(categoryIds),
+    productSlugs: Array.from(productSlugs),
+  };
+}
+
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  app.set('trust proxy', 1);
+  const PORT = Number(process.env.PORT) || 3000;
 
   app.use(express.json({limit: '25mb'}));
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ok: true});
+  });
+
+  app.get('/robots.txt', (req: Request, res: Response) => {
+    const baseUrl = getRequestBaseUrl(req);
+    const lines = [
+      'User-agent: *',
+      'Allow: /',
+      'Allow: /shop',
+      'Allow: /shop/category/',
+      'Allow: /product/',
+      'Allow: /services',
+      'Allow: /about',
+      'Allow: /contact',
+      'Disallow: /admin',
+      'Disallow: /checkout',
+      'Disallow: /api/',
+      '',
+      `Sitemap: ${baseUrl}/sitemap.xml`,
+    ];
+    res.type('text/plain').send(lines.join('\n'));
+  });
+
+  app.get('/sitemap.xml', async (req: Request, res: Response) => {
+    const baseUrl = getRequestBaseUrl(req);
+    const now = Date.now();
+    if (sitemapCache && sitemapCache.expiresAt > now && sitemapCache.xml.includes(baseUrl)) {
+      res.type('application/xml').send(sitemapCache.xml);
+      return;
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+    const {categoryIds, productSlugs} = await fetchFirestoreSitemapEntries();
+
+    const staticUrls = [
+      {loc: `${baseUrl}/`, priority: '1.0', changefreq: 'daily'},
+      {loc: `${baseUrl}/shop`, priority: '0.9', changefreq: 'daily'},
+      {loc: `${baseUrl}/services`, priority: '0.8', changefreq: 'weekly'},
+      {loc: `${baseUrl}/about`, priority: '0.7', changefreq: 'monthly'},
+      {loc: `${baseUrl}/contact`, priority: '0.8', changefreq: 'monthly'},
+    ];
+
+    const categoryUrls = categoryIds.map((id) => ({
+      loc: `${baseUrl}/shop/category/${encodeURIComponent(id)}`,
+      priority: '0.85',
+      changefreq: 'daily',
+    }));
+
+    const productUrls = productSlugs.map((slug) => ({
+      loc: `${baseUrl}/product/${encodeURIComponent(slug)}`,
+      priority: '0.8',
+      changefreq: 'weekly',
+    }));
+
+    const allUrls = [...staticUrls, ...categoryUrls, ...productUrls];
+    const xml = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      ...allUrls.map(
+        (u) =>
+          `  <url>\n    <loc>${escapeXml(u.loc)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`,
+      ),
+      '</urlset>',
+    ].join('\n');
+
+    sitemapCache = {xml, expiresAt: now + 5 * 60 * 1000};
+    res.type('application/xml').send(xml);
   });
 
   app.post('/api/upload-image', async (req: Request, res: Response) => {
@@ -148,11 +320,20 @@ async function startServer() {
         body: form.toString(),
       });
 
-      const imgbbJson = (await imgbbRes.json()) as {
+      const imgbbRaw = await imgbbRes.text();
+      let imgbbJson: {
         success?: boolean;
         data?: {url?: string; display_url?: string; delete_url?: string};
         error?: {message?: string};
-      };
+      } = {};
+      try {
+        imgbbJson = JSON.parse(imgbbRaw) as typeof imgbbJson;
+      } catch {
+        res.status(502).json({
+          error: 'ImgBB returned a non-JSON response. Please verify IMGBB_API_KEY and try again.',
+        });
+        return;
+      }
 
       if (!imgbbRes.ok || !imgbbJson.success || !imgbbJson.data?.display_url) {
         res.status(502).json({
@@ -182,7 +363,12 @@ async function startServer() {
     const distPath = path.resolve(__dirname, 'dist');
     app.use(express.static(distPath));
     app.get('*', (_req: Request, res: Response) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+      const indexFile = path.join(distPath, 'index.html');
+      if (fs.existsSync(indexFile)) {
+        res.sendFile(indexFile);
+      } else {
+        res.status(404).send('Build output not found.');
+      }
     });
   }
 

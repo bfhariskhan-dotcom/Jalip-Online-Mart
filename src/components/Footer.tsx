@@ -72,7 +72,7 @@ export function Footer() {
               {departments.map((cat) => (
                 <li key={cat.id}>
                   <Link
-                    to={`/shop?category=${cat.id}`}
+                    to={`/shop/category/${cat.id}`}
                     className="text-[#D4DFDA] hover:text-[#D4A84B] transition-colors"
                   >
                     {cat.label}

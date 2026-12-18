@@ -1,6 +1,5 @@
 import {
   Check,
-  ChevronRight,
   Minus,
   Plus,
   ShieldCheck,
@@ -9,12 +8,14 @@ import {
 } from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {Link, useParams} from 'react-router-dom';
+import {Breadcrumbs, buildBreadcrumbSchema} from '../components/Breadcrumbs';
 import {DocumentMeta} from '../components/DocumentMeta';
 import {ProductCard} from '../components/ProductCard';
 import {WhatsAppGlyph} from '../components/SocialIcons';
 import {useCart} from '../context/CartContext';
 import {useStore} from '../context/StoreContext';
 import {formatPKR} from '../data/products';
+import {trackViewItem} from '../lib/analytics';
 
 export function ProductDetailPage() {
   const {slug} = useParams<{slug: string}>();
@@ -36,6 +37,12 @@ export function ProductDetailPage() {
       setQuantity(1);
       setActiveTab('details');
       setAddedFeedback(false);
+      trackViewItem({
+        id: product.id,
+        name: product.name,
+        category: product.categoryLabel,
+        price: product.price,
+      });
     }
   }, [product]);
 
@@ -45,6 +52,7 @@ export function ProductDetailPage() {
         <DocumentMeta
           title={`Product Not Found – ${settings.brandName}`}
           description={`The requested product could not be found in ${settings.brandName}.`}
+          robots="noindex, nofollow"
         />
         <h1 className="text-3xl font-bold text-[#141A18]">Product Not Found</h1>
         <p className="mt-3 text-base text-[#55615C]">
@@ -87,34 +95,72 @@ export function ProductDetailPage() {
     `Assalam-o-Alaikum ${settings.brandName}! I want to order:\nProduct: ${product.name}\nOption: ${activeVariant.label}\nQuantity: ${quantity}\nPrice: ${formatPKR(finalUnitPrice * quantity)}`,
   )}`;
 
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const canonicalPath = `/product/${product.slug}`;
+  const breadcrumbItems = [
+    {label: 'Home', to: '/'},
+    {label: 'Shop', to: '/shop'},
+    {label: product.categoryLabel, to: `/shop/category/${product.category}`},
+    {label: product.name},
+  ];
+  const productImages = Array.from(
+    new Set(
+      [product.image, ...(product.gallery || []).map((g) => g.src)].filter(
+        (src) => typeof src === 'string' && src.trim().length > 0,
+      ),
+    ),
+  );
+  const seoDescription =
+    product.shortDescription ||
+    product.description ||
+    `Buy ${product.name} (${product.categoryLabel}) at ${formatPKR(finalUnitPrice)} from ${product.shopSource}, ${settings.brandName} Tobah.`;
+
+  const productSchema = [
+    buildBreadcrumbSchema(breadcrumbItems, origin),
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: product.name,
+      image: productImages,
+      description: seoDescription,
+      sku: product.id,
+      category: product.categoryLabel,
+      brand: {
+        '@type': 'Brand',
+        name: product.shopSource,
+      },
+      offers: {
+        '@type': 'Offer',
+        url: `${origin}${canonicalPath}`,
+        priceCurrency: 'PKR',
+        price: finalUnitPrice,
+        availability:
+          product.stockStatus === 'Out of Stock'
+            ? 'https://schema.org/OutOfStock'
+            : 'https://schema.org/InStock',
+        itemCondition: 'https://schema.org/NewCondition',
+        seller: {
+          '@type': 'Store',
+          name: settings.brandName,
+        },
+      },
+    },
+  ];
+
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       <DocumentMeta
         title={`${product.name} – ${settings.brandName}`}
-        description={product.shortDescription}
+        description={seoDescription.slice(0, 160)}
+        keywords={`${product.name}, ${product.categoryLabel}, ${product.shopSource}, Jalip Online Mart, Tobah`}
+        canonicalPath={canonicalPath}
+        ogType="product"
+        ogImage={product.image}
+        schema={productSchema}
       />
 
       {/* Breadcrumb Navigation */}
-      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-[#55615C] mb-6 sm:mb-8">
-        <Link to="/" className="hover:text-[#0B3B2E] transition-colors">
-          Home
-        </Link>
-        <ChevronRight className="h-3.5 w-3.5" />
-        <Link to="/shop" className="hover:text-[#0B3B2E] transition-colors">
-          Shop
-        </Link>
-        <ChevronRight className="h-3.5 w-3.5" />
-        <Link
-          to={`/shop?category=${product.category}`}
-          className="hover:text-[#0B3B2E] transition-colors"
-        >
-          {product.categoryLabel}
-        </Link>
-        <ChevronRight className="h-3.5 w-3.5" />
-        <span className="font-medium text-[#141A18] truncate max-w-[200px] sm:max-w-none">
-          {product.name}
-        </span>
-      </nav>
+      <Breadcrumbs items={breadcrumbItems} className="mb-6 sm:mb-8" />
 
       {/* Main Two-Column Sticky Product Module */}
       <div className="grid grid-cols-1 gap-8 lg:gap-10 lg:grid-cols-12 lg:items-start">
@@ -123,7 +169,9 @@ export function ProductDetailPage() {
           <div className="overflow-hidden rounded-lg border border-[#0B3B2E]/10 bg-[#F2EDE3] aspect-[4/3]">
             <img
               src={activeMedia.src}
-              alt={activeMedia.alt}
+              alt={activeMedia.alt || `${product.name} – ${product.categoryLabel}`}
+              title={product.name}
+              decoding="async"
               referrerPolicy="no-referrer"
               onError={(e) => {
                 if (activeMedia.fallback && e.currentTarget.src !== activeMedia.fallback) {
@@ -150,7 +198,10 @@ export function ProductDetailPage() {
                 >
                   <img
                     src={media.src}
-                    alt={media.alt}
+                    alt={media.alt || `${product.name} view ${idx + 1}`}
+                    title={`${product.name} (${idx + 1})`}
+                    loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     onError={(e) => {
                       if (media.fallback && e.currentTarget.src !== media.fallback) {
@@ -181,9 +232,11 @@ export function ProductDetailPage() {
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#141A18] leading-tight">
               {product.name}
             </h1>
-            <p className="mt-3 text-base leading-relaxed text-[#47544F]">
-              {product.shortDescription}
-            </p>
+            {product.shortDescription && (
+              <p className="mt-3 text-base leading-relaxed text-[#47544F]">
+                {product.shortDescription}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-baseline gap-3 border-y border-[#0B3B2E]/10 py-4">
@@ -331,7 +384,7 @@ export function ProductDetailPage() {
             <div className="pt-5 text-sm leading-relaxed text-[#47544F]">
               {activeTab === 'details' && (
                 <div className="space-y-4">
-                  <p>{product.description}</p>
+                  {product.description && <p>{product.description}</p>}
                   <ul className="space-y-2">
                     {product.highlights.map((item) => (
                       <li key={item} className="flex items-start gap-2.5">

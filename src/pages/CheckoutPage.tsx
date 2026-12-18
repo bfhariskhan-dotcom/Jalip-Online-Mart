@@ -1,10 +1,11 @@
 import {CheckCircle2, ShieldCheck, ShoppingBag, Truck} from 'lucide-react';
-import {FormEvent, useState} from 'react';
+import {FormEvent, useEffect, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {DocumentMeta} from '../components/DocumentMeta';
 import {useCart} from '../context/CartContext';
 import {useStore} from '../context/StoreContext';
 import {formatPKR} from '../data/products';
+import {trackBeginCheckout, trackPurchase} from '../lib/analytics';
 
 interface ConfirmedOrder {
   orderNumber: string;
@@ -41,6 +42,12 @@ export function CheckoutPage() {
   const grandTotal = subtotal + deliveryFee;
   const cleanWa = settings.whatsappNumber.replace(/\D/g, '');
 
+  useEffect(() => {
+    if (items.length > 0 && !confirmedOrder) {
+      trackBeginCheckout(grandTotal, items.reduce((sum, i) => sum + i.quantity, 0));
+    }
+  }, [items.length]);
+
   const handlePlaceOrder = async (e: FormEvent) => {
     e.preventDefault();
     if (items.length === 0 || !customerName.trim() || !phone.trim() || !address.trim()) return;
@@ -49,6 +56,13 @@ export function CheckoutPage() {
     setSubmitError('');
 
     const orderNumber = `JM-${Math.floor(1000 + Math.random() * 9000)}`;
+    const orderItems = items.map((item) => ({
+      productId: item.productId,
+      name: item.name,
+      variantLabel: item.variantLabel,
+      unitPrice: item.unitPrice,
+      quantity: item.quantity,
+    }));
     const itemsSummary = items.map(
       (item) =>
         `${item.name} (${item.variantLabel}) x${item.quantity} — ${formatPKR(item.unitPrice * item.quantity)}`,
@@ -62,16 +76,17 @@ export function CheckoutPage() {
         city,
         address,
         notes,
-        items: items.map((item) => ({
-          productId: item.productId,
-          name: item.name,
-          variantLabel: item.variantLabel,
-          unitPrice: item.unitPrice,
-          quantity: item.quantity,
-        })),
+        items: orderItems,
         subtotal,
         deliveryFee,
         total: grandTotal,
+      });
+
+      trackPurchase({
+        orderNumber,
+        total: grandTotal,
+        deliveryFee,
+        items: orderItems,
       });
 
       setConfirmedOrder({
@@ -103,6 +118,8 @@ export function CheckoutPage() {
         <DocumentMeta
           title={`Order #${confirmedOrder.orderNumber} Confirmed – ${settings.brandName}`}
           description={`Your Cash on Delivery order at ${settings.brandName} is confirmed.`}
+          robots="noindex, nofollow"
+          canonicalPath="/checkout"
         />
         <div className="rounded-lg border border-[#0B3B2E]/15 bg-white p-8 shadow-sm">
           <div className="text-center">
@@ -178,6 +195,8 @@ export function CheckoutPage() {
       <DocumentMeta
         title={`Checkout – ${settings.brandName}`}
         description={`Complete your Cash on Delivery order at ${settings.brandName}.`}
+        robots="noindex, nofollow"
+        canonicalPath="/checkout"
       />
 
       <h1 className="text-3xl sm:text-4xl font-bold text-[#141A18]">Cash on Delivery Checkout</h1>

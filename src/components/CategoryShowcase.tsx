@@ -34,14 +34,17 @@ export function CategoryShowcase() {
         {departments.map((cat) => (
           <Link
             key={cat.id}
-            to={`/shop?category=${cat.id}`}
+            to={`/shop/category/${cat.id}`}
+            title={`Browse ${cat.label} at Jalip Online Mart`}
             className="group relative overflow-hidden rounded-lg border border-[#0B3B2E]/12 bg-white shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
           >
             <div className="aspect-[4/3] w-full overflow-hidden bg-[#F2EDE3]">
               <img
                 src={cat.image}
-                alt={cat.label}
+                alt={`${cat.label} – Jalip Online Mart Main Bazaar Tobah`}
+                title={cat.label}
                 loading="lazy"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 onError={(e) => {
                   if (cat.fallbackImage && e.currentTarget.src !== cat.fallbackImage) {

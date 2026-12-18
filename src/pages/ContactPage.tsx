@@ -1,8 +1,10 @@
 import {CheckCircle2, Clock, MapPin, Phone, Store} from 'lucide-react';
 import {FormEvent, useState} from 'react';
+import {Breadcrumbs, buildBreadcrumbSchema} from '../components/Breadcrumbs';
 import {DocumentMeta} from '../components/DocumentMeta';
 import {SocialIcons} from '../components/SocialIcons';
 import {useStore} from '../context/StoreContext';
+import {trackGenerateLead} from '../lib/analytics';
 
 export function ContactPage() {
   const {settings, submitInquiry} = useStore();
@@ -31,6 +33,7 @@ export function ContactPage() {
         subject,
         message,
       });
+      trackGenerateLead('Contact');
       setSent(true);
     } catch {
       setError('Could not save your inquiry right now. Please message us directly via WhatsApp.');
@@ -39,16 +42,45 @@ export function ContactPage() {
     }
   };
 
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const breadcrumbItems = [{label: 'Home', to: '/'}, {label: 'Contact Us'}];
+  const contactSchema = [
+    buildBreadcrumbSchema(breadcrumbItems, origin),
+    {
+      '@context': 'https://schema.org',
+      '@type': 'ContactPage',
+      name: `Contact ${settings.brandName}`,
+      url: `${origin}/contact`,
+      mainEntity: {
+        '@type': 'Store',
+        name: settings.brandName,
+        alternateName: ['Jalip Traders', 'Raja Lace & General Store'],
+        telephone: settings.phoneDisplay,
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: settings.address,
+          addressLocality: 'Tobah',
+          addressCountry: 'PK',
+        },
+        openingHours: ['Sa-Th 09:30-21:30', 'Fr 14:30-21:30'],
+      },
+    },
+  ];
+
   return (
     <div>
       <DocumentMeta
         title={`Contact Us – ${settings.brandName}`}
         description={`Contact ${settings.brandName} at Raja Lace & General Store, ${settings.shortAddress}. Call ${settings.phoneDisplay}.`}
+        keywords="Jalip Online Mart contact, Raja Lace Main Bazaar Tobah, Jalip Traders phone number, WhatsApp order Tobah"
+        canonicalPath="/contact"
+        schema={contactSchema}
       />
 
       {/* Page Header */}
-      <section className="bg-[#0B3B2E] text-[#FAF8F4] py-16 lg:py-20">
+      <section className="bg-[#0B3B2E] text-[#FAF8F4] py-14 lg:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <Breadcrumbs items={breadcrumbItems} inverted className="mb-5" />
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D4A84B]">
             Main Bazaar, Tobah
           </p>

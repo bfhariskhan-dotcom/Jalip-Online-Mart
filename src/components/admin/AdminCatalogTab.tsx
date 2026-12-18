@@ -89,42 +89,71 @@ export function AdminCatalogTab() {
     return matchesCat && matchesQ;
   });
 
+  const openProductEditor = (product: Product) => {
+    const normalizedGallery =
+      product.gallery && product.gallery.length > 0
+        ? product.gallery
+        : product.image
+          ? [
+              {
+                src: product.image,
+                alt: product.name,
+                fallback: product.fallbackImage || product.image,
+              },
+            ]
+          : [];
+    setEditingProduct({
+      ...product,
+      gallery: normalizedGallery,
+    });
+    setMultiUploadStatus('');
+    setProdNotice('');
+  };
+
   const handleSaveProduct = async (e: FormEvent) => {
     e.preventDefault();
     if (!editingProduct) return;
-    if (!editingProduct.name.trim() || !editingProduct.image.trim()) {
-      setProdNotice('Product Name and Primary Image URL are required.');
+
+    const cleanGallery = (editingProduct.gallery || [])
+      .map((g) => ({
+        src: g.src.trim(),
+        alt: g.alt?.trim() || editingProduct.name.trim(),
+        fallback: g.fallback?.trim() || g.src.trim(),
+      }))
+      .filter((g) => g.src.length > 0);
+
+    const primaryUrl = cleanGallery[0]?.src || editingProduct.image.trim();
+    if (!editingProduct.name.trim() || !primaryUrl) {
+      setProdNotice('Product Name and at least one Image are required.');
       return;
     }
+
+    const finalGallery =
+      cleanGallery.length > 0
+        ? cleanGallery
+        : [
+            {
+              src: primaryUrl,
+              alt: editingProduct.name.trim(),
+              fallback: primaryUrl,
+            },
+          ];
 
     setSavingProduct(true);
     setProdNotice('');
     try {
       const catObj = realCategories.find((c) => c.id === editingProduct.category);
       const nextSlug = editingProduct.slug.trim() || slugify(editingProduct.name);
-      const extraGallery = (editingProduct.gallery || [])
-        .slice(1)
-        .filter((g) => g.src.trim())
-        .map((g) => ({
-          src: g.src.trim(),
-          alt: g.alt?.trim() || editingProduct.name.trim(),
-          fallback: g.fallback || editingProduct.fallbackImage || editingProduct.image.trim(),
-        }));
-      const cleanGallery = [
-        {
-          src: editingProduct.image.trim(),
-          alt: editingProduct.name.trim(),
-          fallback: editingProduct.fallbackImage || editingProduct.image.trim(),
-        },
-        ...extraGallery,
-      ];
 
       await saveProduct({
         ...editingProduct,
         slug: nextSlug,
+        image: finalGallery[0].src,
+        fallbackImage: finalGallery[0].fallback || finalGallery[0].src,
         categoryLabel: catObj?.label || editingProduct.categoryLabel,
-        fallbackImage: editingProduct.fallbackImage || editingProduct.image.trim(),
-        gallery: cleanGallery,
+        gallery: finalGallery,
+        shortDescription: editingProduct.shortDescription.trim(),
+        description: editingProduct.description.trim(),
         highlights: editingProduct.highlights.filter((h) => h.trim()),
         specifications: editingProduct.specifications.filter((s) => s.label.trim() && s.value.trim()),
         variants:
@@ -206,33 +235,20 @@ export function AdminCatalogTab() {
     if (uploadedUrls.length > 0) {
       setEditingProduct((prev) => {
         if (!prev) return prev;
-        let nextPrimary = prev.image.trim();
-        const remainingUrls = [...uploadedUrls];
-        if (!nextPrimary) {
-          nextPrimary = remainingUrls.shift() || '';
-        }
-
-        const existingExtras = prev.gallery
-          .slice(1)
-          .filter((g) => g.src.trim() && g.src.trim() !== nextPrimary);
-
-        const nextPrimaryEntry = {
-          src: nextPrimary,
-          alt: prev.name || 'Product photo',
-          fallback: prev.fallbackImage || nextPrimary,
-        };
-
-        const appendedEntries = remainingUrls.map((url) => ({
+        const existing = (prev.gallery || []).filter((g) => g.src.trim().length > 0);
+        const appended = uploadedUrls.map((url) => ({
           src: url,
-          alt: prev.name || 'Product gallery photo',
-          fallback: prev.fallbackImage || nextPrimary,
+          alt: prev.name || 'Product photo',
+          fallback: url,
         }));
+        const nextGallery = [...existing, ...appended];
+        const firstSrc = nextGallery[0]?.src || prev.image;
 
         return {
           ...prev,
-          image: nextPrimary,
-          fallbackImage: prev.fallbackImage || nextPrimary,
-          gallery: [nextPrimaryEntry, ...existingExtras, ...appendedEntries],
+          image: firstSrc,
+          fallbackImage: prev.fallbackImage || firstSrc,
+          gallery: nextGallery,
         };
       });
     }
@@ -325,13 +341,14 @@ export function AdminCatalogTab() {
         {subTab === 'products' ? (
           <button
             type="button"
-            onClick={() => {
-              const first = realCategories[0];
-              setEditingProduct(
-                EMPTY_PRODUCT(first?.id || 'beauty-creams', first?.label || 'Beauty & Creams'),
-              );
-              setProdNotice('');
-            }}
+            onClick={() =>
+              openProductEditor(
+                EMPTY_PRODUCT(
+                  realCategories[0]?.id || 'beauty-creams',
+                  realCategories[0]?.label || 'Beauty & Creams',
+                ),
+              )
+            }
             className="inline-flex items-center gap-1.5 rounded-md bg-[#B8862D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#a37523] transition-colors cursor-pointer"
           >
             <Plus className="h-4 w-4" />
@@ -538,29 +555,16 @@ export function AdminCatalogTab() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <ImageUploaderField
-                  label="Primary Product Image *"
-                  value={editingProduct.image}
-                  onChange={(url) => setEditingProduct({...editingProduct, image: url})}
-                />
-                <ImageUploaderField
-                  label="Fallback Image (Optional)"
-                  value={editingProduct.fallbackImage}
-                  onChange={(url) => setEditingProduct({...editingProduct, fallbackImage: url})}
-                />
-              </div>
-
-              {/* Extra Gallery Photos & Multi-Upload */}
-              <div className="rounded-md border border-[#0B3B2E]/10 bg-[#FAF8F4] p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Unified Product Photos & Multi-Image Gallery */}
+              <div className="rounded-md border border-[#0B3B2E]/15 bg-[#FAF8F4] p-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <span className="text-xs font-bold text-[#141A18]">
-                      Product Gallery &amp; Multi-Image Upload (ImgBB)
+                      Product Images / Gallery *
                     </span>
                     <p className="text-[11px] text-[#55615C]">
-                      Select multiple photos at once to upload directly to ImgBB and add to this
-                      product’s gallery.
+                      Upload one or multiple photos together into the product gallery. The first
+                      photo automatically appears on product cards.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -576,7 +580,7 @@ export function AdminCatalogTab() {
                       type="button"
                       disabled={multiUploading}
                       onClick={() => multiFileRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 rounded-md bg-[#0B3B2E] px-3 py-1.5 text-xs font-semibold text-[#FAF8F4] hover:bg-[#135342] disabled:opacity-60 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#0B3B2E] px-3.5 py-2 text-xs font-semibold text-[#FAF8F4] hover:bg-[#135342] disabled:opacity-60 cursor-pointer"
                     >
                       {multiUploading ? (
                         <>
@@ -586,112 +590,168 @@ export function AdminCatalogTab() {
                       ) : (
                         <>
                           <Images className="h-3.5 w-3.5 text-[#D4A84B]" />
-                          <span>Upload Multiple Images (ImgBB)</span>
+                          <span>Upload Images (ImgBB)</span>
                         </>
                       )}
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        const base =
-                          editingProduct.gallery.length > 0
-                            ? editingProduct.gallery
-                            : [
-                                {
-                                  src: editingProduct.image,
-                                  alt: editingProduct.name,
-                                  fallback: editingProduct.fallbackImage,
-                                },
-                              ];
+                      onClick={() =>
                         setEditingProduct({
                           ...editingProduct,
                           gallery: [
-                            ...base,
+                            ...editingProduct.gallery,
                             {
                               src: '',
                               alt: editingProduct.name,
                               fallback: editingProduct.fallbackImage,
                             },
                           ],
-                        });
-                      }}
-                      className="rounded-md border border-[#0B3B2E]/20 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B3B2E] hover:bg-[#F2EDE3] cursor-pointer"
+                        })
+                      }
+                      className="rounded-md border border-[#0B3B2E]/20 bg-white px-3 py-2 text-xs font-semibold text-[#0B3B2E] hover:bg-[#F2EDE3] cursor-pointer"
                     >
-                      + Add Photo Slot
+                      + Paste Image URL
                     </button>
                   </div>
                 </div>
 
                 {multiUploadStatus && (
-                  <p className="rounded border border-[#0B3B2E]/15 bg-white px-3 py-1.5 text-[11px] font-medium text-[#0B3B2E]">
+                  <p
+                    className={`rounded border px-3 py-2 text-[11px] font-medium ${
+                      multiUploadStatus.includes('Error') ||
+                      multiUploadStatus.includes('HTML') ||
+                      multiUploadStatus.includes('Failed')
+                        ? 'border-red-200 bg-red-50 text-red-700'
+                        : 'border-[#0B3B2E]/15 bg-white text-[#0B3B2E]'
+                    }`}
+                  >
                     {multiUploadStatus}
                   </p>
                 )}
 
-                {editingProduct.gallery.slice(1).map((media, extraIdx) => {
-                  const realIdx = extraIdx + 1;
-                  return (
-                    <div
-                      key={realIdx}
-                      className="rounded border border-[#0B3B2E]/10 bg-white p-3 space-y-2"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-[#55615C]">
-                          Gallery Photo #{extraIdx + 2}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setEditingProduct({
-                              ...editingProduct,
-                              gallery: editingProduct.gallery.filter((_, i) => i !== realIdx),
-                            })
-                          }
-                          className="text-xs text-red-600 hover:underline cursor-pointer"
-                        >
-                          Remove
-                        </button>
+                {editingProduct.gallery.length === 0 ? (
+                  <div className="rounded-md border border-dashed border-[#0B3B2E]/25 bg-white/70 p-6 text-center text-xs text-[#55615C]">
+                    No images added yet. Click <strong>Upload Images (ImgBB)</strong> to select one
+                    or more photos at once.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {editingProduct.gallery.map((media, idx) => (
+                      <div
+                        key={idx}
+                        className="flex flex-col gap-2.5 rounded-md border border-[#0B3B2E]/15 bg-white p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-bold text-[#141A18]">
+                              Photo #{idx + 1}
+                            </span>
+                            {idx === 0 && (
+                              <span className="rounded bg-[#0B3B2E] px-1.5 py-0.5 text-[10px] font-semibold text-[#FAF8F4]">
+                                Cover
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {idx > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = [...editingProduct.gallery];
+                                  const [picked] = next.splice(idx, 1);
+                                  next.unshift(picked);
+                                  setEditingProduct({
+                                    ...editingProduct,
+                                    image: next[0]?.src || '',
+                                    gallery: next,
+                                  });
+                                }}
+                                className="text-[11px] font-semibold text-[#0B3B2E] hover:text-[#B8862D] cursor-pointer"
+                              >
+                                Make #1
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = editingProduct.gallery.filter((_, i) => i !== idx);
+                                setEditingProduct({
+                                  ...editingProduct,
+                                  image: next[0]?.src || '',
+                                  gallery: next,
+                                });
+                              }}
+                              className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <div className="h-16 w-20 shrink-0 overflow-hidden rounded border border-[#0B3B2E]/15 bg-[#F2EDE3]">
+                            {media.src ? (
+                              <img
+                                src={media.src}
+                                alt={media.alt || editingProduct.name}
+                                referrerPolicy="no-referrer"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center text-[10px] text-[#78847F]">
+                                Preview
+                              </div>
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            value={media.src}
+                            onChange={(e) => {
+                              const next = [...editingProduct.gallery];
+                              next[idx] = {...media, src: e.target.value};
+                              setEditingProduct({
+                                ...editingProduct,
+                                image: idx === 0 ? e.target.value : editingProduct.image,
+                                gallery: next,
+                              });
+                            }}
+                            placeholder="https://... or uploaded ImgBB link"
+                            className="flex-1 min-w-0 rounded border border-[#0B3B2E]/20 bg-[#FAF8F4] px-2.5 py-2 text-xs text-[#141A18] focus:border-[#0B3B2E] focus:bg-white focus:outline-none"
+                          />
+                        </div>
                       </div>
-                      <ImageUploaderField
-                        label="Gallery Image URL or ImgBB Upload"
-                        value={media.src}
-                        onChange={(url) => {
-                          const next = [...editingProduct.gallery];
-                          next[realIdx] = {...media, src: url};
-                          setEditingProduct({...editingProduct, gallery: next});
-                        }}
-                      />
-                    </div>
-                  );
-                })}
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-[#141A18] mb-1">
-                    Short Description *
+                    Short Description (Optional)
                   </label>
                   <textarea
                     rows={2}
-                    required
                     value={editingProduct.shortDescription}
                     onChange={(e) =>
                       setEditingProduct({...editingProduct, shortDescription: e.target.value})
                     }
+                    placeholder="Optional brief summary"
                     className="w-full rounded-md border border-[#0B3B2E]/20 bg-[#FAF8F4] px-3 py-2 text-xs focus:border-[#0B3B2E] focus:bg-white focus:outline-none"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#141A18] mb-1">
-                    Full Description *
+                    Full Description (Optional)
                   </label>
                   <textarea
                     rows={3}
-                    required
                     value={editingProduct.description}
                     onChange={(e) =>
                       setEditingProduct({...editingProduct, description: e.target.value})
                     }
+                    placeholder="Optional detailed notes"
                     className="w-full rounded-md border border-[#0B3B2E]/20 bg-[#FAF8F4] px-3 py-2 text-xs focus:border-[#0B3B2E] focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -950,8 +1010,7 @@ export function AdminCatalogTab() {
                   <button
                     type="button"
                     onClick={() => {
-                      setEditingProduct(product);
-                      setMultiUploadStatus('');
+                      openProductEditor(product);
                       window.scrollTo({top: 0, behavior: 'smooth'});
                     }}
                     title="Edit Product"

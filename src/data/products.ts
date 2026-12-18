@@ -84,6 +84,10 @@ export interface StoreSettings {
   jalipTradersNote: string;
   rajaLaceNote: string;
   marqueeItems: MarqueeItem[];
+  ga4MeasurementId?: string;
+  googleSiteVerification?: string;
+  seoTitle?: string;
+  seoDescription?: string;
 }
 
 export type OrderStatus = 'Pending' | 'Confirmed' | 'Dispatched' | 'Delivered' | 'Cancelled';
@@ -165,15 +169,20 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   rajaLaceNote:
     'Bridal zari laces, tailoring trims, threads, baby essentials, and combed cotton hosiery.',
   marqueeItems: [
-    {label: 'Beauty & Creams', to: '/shop?category=beauty-creams'},
-    {label: 'Cosmetics', to: '/shop?category=cosmetics'},
-    {label: 'Baby Care', to: '/shop?category=baby-care'},
-    {label: 'Hosiery & Gifts', to: '/shop?category=hosiery-gifts'},
-    {label: 'Tailoring & Lace', to: '/shop?category=tailoring-lace'},
-    {label: 'General Store', to: '/shop?category=general-store'},
+    {label: 'Beauty & Creams', to: '/shop/category/beauty-creams'},
+    {label: 'Cosmetics', to: '/shop/category/cosmetics'},
+    {label: 'Baby Care', to: '/shop/category/baby-care'},
+    {label: 'Hosiery & Gifts', to: '/shop/category/hosiery-gifts'},
+    {label: 'Tailoring & Lace', to: '/shop/category/tailoring-lace'},
+    {label: 'General Store', to: '/shop/category/general-store'},
     {label: 'Jalip Traders Tobah', to: '/about'},
     {label: 'Raja Lace Near Karoli Chowk', to: '/contact'},
   ],
+  ga4MeasurementId: 'G-9WBZG7Q2F5',
+  googleSiteVerification: '',
+  seoTitle: 'Jalip Online Mart – Beauty, Cosmetics, Lace & General Store',
+  seoDescription:
+    'Shop authentic beauty creams, cosmetics, baby care, hosiery, gift sets, and tailoring laces from Jalip Traders & Raja Lace, Main Bazaar Tobah.',
 };
 
 const LOCAL_FALLBACKS = {

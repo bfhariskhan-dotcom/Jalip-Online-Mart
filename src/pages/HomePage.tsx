@@ -20,11 +20,44 @@ export function HomePage() {
       ? products.filter((p) => p.featured).slice(0, 8)
       : products.filter((p) => p.category === selectedCategory);
 
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const homeSchema = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: settings.brandName,
+      url: origin || '/',
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: `${origin}/shop?q={search_term_string}`,
+        'query-input': 'required name=search_term_string',
+      },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name: `${settings.brandName} Featured Collection`,
+      itemListElement: visibleProducts.slice(0, 8).map((p, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        url: `${origin}/product/${p.slug}`,
+        name: p.name,
+      })),
+    },
+  ];
+
   return (
     <div>
       <DocumentMeta
-        title={`${settings.brandName} – Beauty, Cosmetics, Lace & General Store`}
-        description="Shop authentic beauty creams, cosmetics, baby care, hosiery, gift sets, and tailoring laces from Jalip Traders & Raja Lace, Main Bazaar Tobah."
+        title={settings.seoTitle || `${settings.brandName} – Beauty, Cosmetics, Lace & General Store`}
+        description={
+          settings.seoDescription ||
+          'Shop authentic beauty creams, cosmetics, baby care, hosiery, gift sets, and tailoring laces from Jalip Traders & Raja Lace, Main Bazaar Tobah.'
+        }
+        keywords="Jalip Online Mart, Jalip Traders, Raja Lace, Tobah, beauty creams, cosmetics, baby care, hosiery, gift boxes, tailoring laces, general store"
+        canonicalPath="/"
+        ogImage={visibleProducts[0]?.image}
+        schema={homeSchema}
       />
 
       {/* Full-Width Hero Banner Slider */}
@@ -82,7 +115,7 @@ export function HomePage() {
 
         <div className="mt-10 flex justify-center">
           <Link
-            to={selectedCategory === 'all' ? '/shop' : `/shop?category=${selectedCategory}`}
+            to={selectedCategory === 'all' ? '/shop' : `/shop/category/${selectedCategory}`}
             className="inline-flex items-center gap-2.5 rounded-md bg-[#0B3B2E] px-6 py-3 text-sm font-semibold text-[#FAF8F4] shadow-sm transition-all duration-200 hover:bg-[#135342] hover:-translate-y-0.5"
           >
             <span>Browse All {products.length} Store Items</span>

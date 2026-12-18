@@ -1,5 +1,6 @@
 import React, {createContext, useContext, useEffect, useState} from 'react';
 import {Product, ProductVariant} from '../data/products';
+import {trackAddToCart} from '../lib/analytics';
 
 export interface CartItem {
   key: string;
@@ -72,6 +73,14 @@ export function CartProvider({children}: {children: React.ReactNode}) {
           quantity,
         },
       ];
+    });
+    trackAddToCart({
+      id: product.id,
+      name: product.name,
+      category: product.categoryLabel,
+      variant: variant.label,
+      price: unitPrice,
+      quantity,
     });
     setIsDrawerOpen(true);
   };

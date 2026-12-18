@@ -39,8 +39,10 @@ export function ProductCard({product}: ProductCardProps) {
           {!imgFailed ? (
             <img
               src={imgSrc}
-              alt={product.name}
+              alt={`${product.name} – ${product.categoryLabel}`}
+              title={product.name}
               loading="lazy"
+              decoding="async"
               referrerPolicy="no-referrer"
               onError={handleImgError}
               className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
@@ -70,9 +72,11 @@ export function ProductCard({product}: ProductCardProps) {
               </h3>
             </Link>
 
-            <p className="mt-1 hidden sm:line-clamp-2 text-xs text-[#55615C]">
-              {product.shortDescription}
-            </p>
+            {product.shortDescription && (
+              <p className="mt-1 hidden sm:line-clamp-2 text-xs text-[#55615C]">
+                {product.shortDescription}
+              </p>
+            )}
           </div>
 
           <div className="mt-3 pt-2.5 sm:mt-4 sm:pt-3 border-t border-[#0B3B2E]/8 flex items-center justify-between gap-2">

@@ -1,6 +1,7 @@
 import {Search, SlidersHorizontal} from 'lucide-react';
 import {useEffect, useMemo, useState} from 'react';
-import {useSearchParams} from 'react-router-dom';
+import {useNavigate, useParams, useSearchParams} from 'react-router-dom';
+import {Breadcrumbs, buildBreadcrumbSchema} from '../components/Breadcrumbs';
 import {DocumentMeta} from '../components/DocumentMeta';
 import {ProductCard} from '../components/ProductCard';
 import {useStore} from '../context/StoreContext';
@@ -10,31 +11,36 @@ type SortOption = 'featured' | 'price-asc' | 'price-desc';
 
 export function ShopPage() {
   const {products, categories, settings} = useStore();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const initialCategory = (searchParams.get('category') as CategoryId) || 'all';
+  const {categoryId: routeCategoryId} = useParams<{categoryId?: string}>();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
 
-  const [selectedCategory, setSelectedCategory] = useState<CategoryId>(
-    categories.some((c) => c.id === initialCategory) ? initialCategory : 'all',
-  );
-  const [query, setQuery] = useState('');
+  const queryParam = searchParams.get('q') || '';
+  const rawCategory = routeCategoryId || searchParams.get('category') || 'all';
+  const resolvedCategory: CategoryId = categories.some((c) => c.id === rawCategory)
+    ? rawCategory
+    : 'all';
+
+  const [selectedCategory, setSelectedCategory] = useState<CategoryId>(resolvedCategory);
+  const [query, setQuery] = useState(queryParam);
   const [sortBy, setSortBy] = useState<SortOption>('featured');
 
   useEffect(() => {
-    const paramCat = searchParams.get('category') as CategoryId | null;
-    if (paramCat && categories.some((c) => c.id === paramCat)) {
-      setSelectedCategory(paramCat);
-    } else if (!paramCat) {
-      setSelectedCategory('all');
-    }
-  }, [searchParams, categories]);
+    setSelectedCategory(resolvedCategory);
+  }, [resolvedCategory]);
+
+  useEffect(() => {
+    setQuery(queryParam);
+  }, [queryParam]);
 
   const handleCategoryChange = (id: CategoryId) => {
     setSelectedCategory(id);
+    const trimmedQ = query.trim();
+    const qs = trimmedQ ? `?q=${encodeURIComponent(trimmedQ)}` : '';
     if (id === 'all') {
-      searchParams.delete('category');
-      setSearchParams(searchParams, {replace: true});
+      navigate(`/shop${qs}`);
     } else {
-      setSearchParams({category: id}, {replace: true});
+      navigate(`/shop/category/${id}${qs}`);
     }
   };
 
@@ -61,13 +67,62 @@ export function ShopPage() {
   }, [products, selectedCategory, query, sortBy]);
 
   const activeCategoryMeta = categories.find((c) => c.id === selectedCategory) ?? categories[0];
+  const canonicalPath =
+    selectedCategory === 'all' ? '/shop' : `/shop/category/${selectedCategory}`;
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+
+  const breadcrumbItems =
+    selectedCategory === 'all'
+      ? [{label: 'Home', to: '/'}, {label: 'Shop'}]
+      : [
+          {label: 'Home', to: '/'},
+          {label: 'Shop', to: '/shop'},
+          {label: activeCategoryMeta?.label ?? 'Category'},
+        ];
+
+  const pageTitle =
+    selectedCategory === 'all'
+      ? `All Products – ${settings.brandName}`
+      : `${activeCategoryMeta?.label} – ${settings.brandName}`;
+  const pageDescription =
+    selectedCategory === 'all'
+      ? 'Browse beauty creams, cosmetics, baby care, hosiery, gift sets, tailoring laces, and general store items at Jalip Online Mart.'
+      : `${activeCategoryMeta?.label}: ${activeCategoryMeta?.summary}. Cash on Delivery from Jalip Online Mart, Main Bazaar Tobah.`;
+
+  const collectionSchema = [
+    buildBreadcrumbSchema(breadcrumbItems, origin),
+    {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: activeCategoryMeta?.label ?? 'All Products',
+      description: pageDescription,
+      url: `${origin}${canonicalPath}`,
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: filteredProducts.length,
+        itemListElement: filteredProducts.slice(0, 24).map((p, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          url: `${origin}/product/${p.slug}`,
+          name: p.name,
+        })),
+      },
+    },
+  ];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 lg:py-16">
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-14">
       <DocumentMeta
-        title={`${activeCategoryMeta?.label ?? 'Shop'} – ${settings.brandName}`}
-        description="Browse beauty creams, cosmetics, baby care, hosiery, gift sets, tailoring laces, and general store items at Jalip Online Mart."
+        title={pageTitle}
+        description={pageDescription}
+        keywords={`${activeCategoryMeta?.label}, Jalip Online Mart, Jalip Traders, Raja Lace, Tobah, Cash on Delivery`}
+        canonicalPath={canonicalPath}
+        ogImage={activeCategoryMeta?.image}
+        robots={query.trim() ? 'noindex, follow' : 'index, follow'}
+        schema={collectionSchema}
       />
+
+      <Breadcrumbs items={breadcrumbItems} className="mb-5" />
 
       {/* Page Header */}
       <div className="border-b border-[#0B3B2E]/10 pb-6">

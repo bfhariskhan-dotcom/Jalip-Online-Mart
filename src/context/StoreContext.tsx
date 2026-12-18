@@ -751,7 +751,19 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
       }),
     });
 
-    const json = (await response.json()) as {url?: string; error?: string};
+    const rawText = await response.text();
+    let json: {url?: string; error?: string} = {};
+    try {
+      json = JSON.parse(rawText) as {url?: string; error?: string};
+    } catch {
+      if (rawText.trim().startsWith('<')) {
+        throw new Error(
+          'Upload API returned HTML instead of JSON. Ensure the Node server is running and IMGBB_API_KEY is configured in Secrets.',
+        );
+      }
+      throw new Error('Unexpected response from image upload server.');
+    }
+
     if (!response.ok || !json.url) {
       throw new Error(json.error || 'Image upload failed.');
     }

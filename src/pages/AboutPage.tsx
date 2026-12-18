@@ -1,21 +1,55 @@
 import {ArrowRight, Award, MapPin, Store} from 'lucide-react';
 import {Link} from 'react-router-dom';
+import {Breadcrumbs, buildBreadcrumbSchema} from '../components/Breadcrumbs';
 import {DocumentMeta} from '../components/DocumentMeta';
 import {useStore} from '../context/StoreContext';
 
 export function AboutPage() {
   const {settings} = useStore();
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const breadcrumbItems = [{label: 'Home', to: '/'}, {label: 'About Us'}];
+  const aboutImg =
+    settings.aboutImage ||
+    'https://images.pexels.com/photos/16211537/pexels-photo-16211537.jpeg?auto=compress&cs=tinysrgb&w=1200';
+
+  const aboutSchema = [
+    buildBreadcrumbSchema(breadcrumbItems, origin),
+    {
+      '@context': 'https://schema.org',
+      '@type': 'AboutPage',
+      name: `About ${settings.brandName}`,
+      description: `Learn about ${settings.brandName}, uniting Jalip Traders and Raja Lace & General Store ${settings.shortAddress}.`,
+      url: `${origin}/about`,
+      mainEntity: {
+        '@type': 'Store',
+        name: settings.brandName,
+        alternateName: ['Jalip Traders', 'Raja Lace & General Store'],
+        telephone: settings.phoneDisplay,
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: settings.address,
+          addressLocality: 'Tobah',
+          addressCountry: 'PK',
+        },
+      },
+    },
+  ];
 
   return (
     <div>
       <DocumentMeta
         title={`About Us – ${settings.brandName}`}
         description={`Learn about ${settings.brandName}, uniting Jalip Traders and Raja Lace & General Store ${settings.shortAddress}.`}
+        keywords="Jalip Traders Tobah, Raja Lace General Store, Main Bazaar Tobah, about Jalip Online Mart"
+        canonicalPath="/about"
+        ogImage={aboutImg}
+        schema={aboutSchema}
       />
 
       {/* Editorial Header */}
-      <section className="bg-[#0B3B2E] text-[#FAF8F4] py-16 lg:py-20">
+      <section className="bg-[#0B3B2E] text-[#FAF8F4] py-14 lg:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <Breadcrumbs items={breadcrumbItems} inverted className="mb-5" />
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D4A84B]">
             Our Heritage &amp; Stores
           </p>
@@ -35,11 +69,10 @@ export function AboutPage() {
           <div className="lg:col-span-6">
             <div className="h-full min-h-[340px] overflow-hidden rounded-lg border border-[#0B3B2E]/10 bg-[#F2EDE3]">
               <img
-                src={
-                  settings.aboutImage ||
-                  'https://images.pexels.com/photos/16211537/pexels-photo-16211537.jpeg?auto=compress&cs=tinysrgb&w=1200'
-                }
+                src={aboutImg}
                 alt={`${settings.brandName} retail store aisles and stocked shelves`}
+                title={`${settings.brandName} – Main Bazaar Tobah`}
+                decoding="async"
                 referrerPolicy="no-referrer"
                 onError={(e) => {
                   e.currentTarget.src = '/src/assets/images/hero_jalip_boutique_1797154200970.jpg';

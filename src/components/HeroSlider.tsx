@@ -59,6 +59,9 @@ export function HeroSlider() {
             <img
               src={src}
               alt={slide.imageAlt || slide.headline}
+              title={slide.headline}
+              fetchPriority={index === 0 ? 'high' : 'auto'}
+              decoding="async"
               referrerPolicy="no-referrer"
               onError={() =>
                 setFallbacks((prev) => (prev[slide.id] ? prev : {...prev, [slide.id]: true}))

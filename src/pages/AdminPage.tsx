@@ -109,6 +109,8 @@ export function AdminPage() {
         <DocumentMeta
           title={`Admin Sign In – ${settings.brandName}`}
           description={`Restricted administration login for ${settings.brandName}.`}
+          robots="noindex, nofollow"
+          canonicalPath="/admin"
         />
 
         <div className="rounded-lg border border-[#0B3B2E]/15 bg-white p-7 sm:p-8 shadow-sm">
@@ -197,6 +199,8 @@ export function AdminPage() {
       <DocumentMeta
         title={`Admin Control Panel – ${settings.brandName}`}
         description={`Manage orders, products, categories, banners, services, testimonials, inquiries, and store settings for ${settings.brandName}.`}
+        robots="noindex, nofollow"
+        canonicalPath="/admin"
       />
 
       {/* Admin Top Header Bar */}
