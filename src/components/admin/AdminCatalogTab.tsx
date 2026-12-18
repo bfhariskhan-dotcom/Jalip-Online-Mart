@@ -51,6 +51,7 @@ export function AdminCatalogTab() {
     saveProduct,
     duplicateProduct,
     deleteProduct,
+    deleteAllProducts,
     saveCategory,
     deleteCategory,
     uploadImageToImgBB,
@@ -71,6 +72,7 @@ export function AdminCatalogTab() {
   const multiFileRef = useRef<HTMLInputElement | null>(null);
   const [prodNotice, setProdNotice] = useState('');
   const [confirmDeleteProd, setConfirmDeleteProd] = useState<string | null>(null);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
 
   // Category Editor state
   const [editingCategory, setEditingCategory] = useState<CategoryMeta | null>(null);
@@ -186,6 +188,21 @@ export function AdminCatalogTab() {
       setProdNotice('Product deleted permanently.');
     } catch (err) {
       setProdNotice(err instanceof Error ? err.message : 'Failed to delete product.');
+    } finally {
+      setSavingProduct(false);
+    }
+  };
+
+  const handleDeleteAllProducts = async () => {
+    setSavingProduct(true);
+    setProdNotice('');
+    try {
+      const removed = await deleteAllProducts();
+      setEditingProduct(null);
+      setConfirmDeleteAll(false);
+      setProdNotice(`Deleted ${removed} products from store database.`);
+    } catch (err) {
+      setProdNotice(err instanceof Error ? err.message : 'Failed to delete all products.');
     } finally {
       setSavingProduct(false);
     }
@@ -339,21 +356,54 @@ export function AdminCatalogTab() {
         </div>
 
         {subTab === 'products' ? (
-          <button
-            type="button"
-            onClick={() =>
-              openProductEditor(
-                EMPTY_PRODUCT(
-                  realCategories[0]?.id || 'beauty-creams',
-                  realCategories[0]?.label || 'Beauty & Creams',
-                ),
+          <div className="flex flex-wrap items-center gap-2">
+            {products.length > 0 && (
+              confirmDeleteAll ? (
+                <div className="inline-flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={savingProduct}
+                    onClick={handleDeleteAllProducts}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>{savingProduct ? 'Deleting...' : `Confirm Delete All (${products.length})`}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteAll(false)}
+                    className="rounded-md border border-[#0B3B2E]/20 bg-white px-3 py-2 text-xs font-semibold text-[#141A18] hover:bg-[#F2EDE3] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteAll(true)}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete All Products</span>
+                </button>
               )
-            }
-            className="inline-flex items-center gap-1.5 rounded-md bg-[#B8862D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#a37523] transition-colors cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add New Product</span>
-          </button>
+            )}
+            <button
+              type="button"
+              onClick={() =>
+                openProductEditor(
+                  EMPTY_PRODUCT(
+                    realCategories[0]?.id || 'beauty-creams',
+                    realCategories[0]?.label || 'Beauty & Creams',
+                  ),
+                )
+              }
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#B8862D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#a37523] transition-colors cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add New Product</span>
+            </button>
+          </div>
         ) : (
           <button
             type="button"

@@ -86,6 +86,7 @@ interface StoreContextValue {
   saveProduct: (product: Product) => Promise<void>;
   duplicateProduct: (product: Product) => Promise<Product>;
   deleteProduct: (id: string) => Promise<void>;
+  deleteAllProducts: () => Promise<number>;
   saveCategory: (category: CategoryMeta & {sortOrder?: number}) => Promise<void>;
   deleteCategory: (id: string) => Promise<void>;
   saveHeroSlide: (slide: HeroSlide) => Promise<void>;
@@ -335,17 +336,13 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
 
   // Silently ensure Firestore collections exist when admin signs in so mutations never fall back to local defaults
   const ensureCollectionPopulated = useCallback(
-    async (target: 'products' | 'categories' | 'heroSlides' | 'testimonials' | 'services') => {
+    async (target: 'categories' | 'heroSlides' | 'testimonials' | 'services') => {
       if (!isAdmin) return;
       const snap = await getDocs(query(collection(db, target), limit(1)));
       if (!snap.empty) return;
 
       const batch = writeBatch(db);
-      if (target === 'products') {
-        PRODUCTS.forEach((p, idx) => {
-          batch.set(doc(db, 'products', p.id), {...p, sortOrder: idx + 1});
-        });
-      } else if (target === 'categories') {
+      if (target === 'categories') {
         CATEGORIES.filter((c) => c.id !== 'all').forEach((c, idx) => {
           batch.set(doc(db, 'categories', c.id), {...c, sortOrder: idx + 1});
         });
@@ -374,8 +371,7 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
 
     (async () => {
       try {
-        const [prodSnap, catSnap, slideSnap, testSnap, srvSnap, settingsSnap] = await Promise.all([
-          getDocs(query(collection(db, 'products'), limit(1))),
+        const [catSnap, slideSnap, testSnap, srvSnap, settingsSnap] = await Promise.all([
           getDocs(query(collection(db, 'categories'), limit(1))),
           getDocs(query(collection(db, 'heroSlides'), limit(1))),
           getDocs(query(collection(db, 'testimonials'), limit(1))),
@@ -384,7 +380,6 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
         ]);
 
         const needsAny =
-          prodSnap.empty ||
           catSnap.empty ||
           slideSnap.empty ||
           testSnap.empty ||
@@ -394,11 +389,6 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
         if (!needsAny) return;
 
         const batch = writeBatch(db);
-        if (prodSnap.empty) {
-          PRODUCTS.forEach((p, idx) => {
-            batch.set(doc(db, 'products', p.id), {...p, sortOrder: idx + 1});
-          });
-        }
         if (catSnap.empty) {
           CATEGORIES.filter((c) => c.id !== 'all').forEach((c, idx) => {
             batch.set(doc(db, 'categories', c.id), {...c, sortOrder: idx + 1});
@@ -501,7 +491,6 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
 
   const saveProduct = async (product: Product) => {
     if (!isAdmin) throw new Error('Admin login required.');
-    await ensureCollectionPopulated('products');
     const rawId = product.id.trim().replace(/[^a-zA-Z0-9_-]/g, '-');
     const docId = rawId || makeDocId('prod');
     const cleanData: Product = {
@@ -522,7 +511,6 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
 
   const duplicateProduct = async (source: Product): Promise<Product> => {
     if (!isAdmin) throw new Error('Admin login required.');
-    await ensureCollectionPopulated('products');
     const docId = makeDocId('prod');
     const randSuffix = Math.random().toString(36).slice(2, 6);
     const copyData: Product = {
@@ -544,12 +532,33 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
   const deleteProduct = async (id: string) => {
     if (!isAdmin) throw new Error('Admin login required.');
     try {
-      await ensureCollectionPopulated('products');
       await deleteDoc(doc(db, 'products', id));
       setProducts((prev) => prev.filter((p) => p.id !== id));
       await refreshStoreData();
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `products/${id}`);
+    }
+  };
+
+  const deleteAllProducts = async (): Promise<number> => {
+    if (!isAdmin) throw new Error('Admin login required.');
+    try {
+      const snap = await getDocs(collection(db, 'products'));
+      if (snap.empty) {
+        setProducts([]);
+        return 0;
+      }
+      const docs = snap.docs;
+      for (let i = 0; i < docs.length; i += 400) {
+        const chunk = docs.slice(i, i + 400);
+        const batch = writeBatch(db);
+        chunk.forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      }
+      setProducts([]);
+      return docs.length;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, 'products/*');
     }
   };
 
@@ -791,6 +800,7 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
         saveProduct,
         duplicateProduct,
         deleteProduct,
+        deleteAllProducts,
         saveCategory,
         deleteCategory,
         saveHeroSlide,
