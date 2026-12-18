@@ -13,7 +13,6 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
-import {getDownloadURL, ref as storageRef, uploadBytes} from 'firebase/storage';
 import React, {createContext, useCallback, useContext, useEffect, useRef, useState} from 'react';
 import {
   CATEGORIES,
@@ -40,7 +39,6 @@ import {
   db,
   handleFirestoreError,
   OperationType,
-  storage,
   testFirestoreConnection,
 } from '../lib/firebase';
 
@@ -107,7 +105,6 @@ interface StoreContextValue {
   updateInquiryStatus: (id: string, status: InquiryStatus) => Promise<void>;
   deleteInquiry: (id: string) => Promise<void>;
 
-  uploadMedia: (file: File) => Promise<{url: string; mediaType: 'image' | 'video'}>;
   uploadImageToImgBB: (file: File) => Promise<string>;
 }
 
@@ -194,6 +191,58 @@ async function fileToOptimizedBase64(file: File): Promise<string> {
     img.onerror = () => {
       URL.revokeObjectURL(imgUrl);
       reject(new Error('Could not decode selected image.'));
+    };
+    img.src = imgUrl;
+  });
+}
+
+async function fileToCompactFirestoreDataUrl(file: File): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const imgUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          URL.revokeObjectURL(imgUrl);
+          reject(new Error('Could not initialize image processor.'));
+          return;
+        }
+
+        const testWebp = canvas.toDataURL('image/webp');
+        const mime = testWebp.startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg';
+
+        const passes = [
+          {maxDim: 1080, quality: 0.82},
+          {maxDim: 900, quality: 0.74},
+          {maxDim: 760, quality: 0.66},
+          {maxDim: 640, quality: 0.58},
+        ];
+
+        let best = '';
+        for (const pass of passes) {
+          const scale = Math.min(1, pass.maxDim / Math.max(img.width, img.height));
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          best = canvas.toDataURL(mime, pass.quality);
+          if (best.length <= 115_000) {
+            break;
+          }
+        }
+
+        URL.revokeObjectURL(imgUrl);
+        resolve(best);
+      } catch (e) {
+        URL.revokeObjectURL(imgUrl);
+        reject(e instanceof Error ? e : new Error('Failed to optimize photo.'));
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(imgUrl);
+      reject(new Error('Could not decode selected image file.'));
     };
     img.src = imgUrl;
   });
@@ -521,11 +570,17 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
     if (!isAdmin) throw new Error('Admin login required.');
     const rawId = product.id.trim().replace(/[^a-zA-Z0-9_-]/g, '-');
     const docId = rawId || makeDocId('prod');
+    const normalizedGallery = (product.gallery || []).map((g) => ({
+      ...g,
+      fallback: g.src.startsWith('data:') ? '' : g.fallback || g.src,
+    }));
     const cleanData: Product = {
       ...product,
       id: docId,
       slug: product.slug.trim() || docId,
       name: product.name.trim(),
+      fallbackImage: product.image.startsWith('data:') ? '' : product.fallbackImage,
+      gallery: normalizedGallery,
       subcategory: product.subcategory?.trim() || '',
       subcategoryLabel: product.subcategoryLabel?.trim() || '',
       price: Number(product.price) || 0,
@@ -533,6 +588,12 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
     };
     if (cleanData.compareAtPrice === undefined || Number.isNaN(cleanData.compareAtPrice)) {
       delete cleanData.compareAtPrice;
+    }
+    const serializedSize = new Blob([JSON.stringify(cleanData)]).size;
+    if (serializedSize > 950_000) {
+      throw new Error(
+        'Product photos exceed the single-item size limit. Please upload up to 6 photos per product or configure IMGBB_API_KEY on the server.',
+      );
     }
     try {
       await setDoc(doc(db, 'products', docId), cleanData);
@@ -781,57 +842,20 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
     }
   };
 
-  const uploadToFirebaseStorage = async (
-    file: File,
-    folder: 'images' | 'videos',
-  ): Promise<string> => {
-    const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const path = `store-media/${folder}/${Date.now()}_${cleanName}`;
-    const fileRef = storageRef(storage, path);
-    try {
-      const snapshot = await uploadBytes(fileRef, file, {
-        contentType: file.type || (folder === 'videos' ? 'video/mp4' : 'image/jpeg'),
-      });
-      return await getDownloadURL(snapshot.ref);
-    } catch (err) {
-      const code = (err as {code?: string})?.code || '';
-      if (code.includes('unauthorized') || code.includes('permission')) {
-        throw new Error(
-          'Firebase Storage permission denied. Enable Firebase Storage and apply the provided Storage Rules in Firebase Console.',
-        );
-      }
-      throw new Error(
-        err instanceof Error
-          ? `Media upload failed (${err.message}).`
-          : 'Media upload failed. Check Firebase Storage settings.',
-      );
-    }
-  };
-
-  const uploadMedia = async (file: File): Promise<{url: string; mediaType: 'image' | 'video'}> => {
+  const uploadImageToImgBB = async (file: File): Promise<string> => {
     if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) {
-      throw new Error('Admin authentication required for media upload.');
+      throw new Error('Admin authentication required for image upload.');
     }
 
-    const isVideo = file.type.startsWith('video/');
-    const isImage = file.type.startsWith('image/');
-    if (!isVideo && !isImage) {
-      throw new Error('Please choose a valid image or video file.');
-    }
-
-    if (isVideo) {
-      if (file.size > 60 * 1024 * 1024) {
-        throw new Error('Video file must be under 60 MB.');
-      }
-      const url = await uploadToFirebaseStorage(file, 'videos');
-      return {url, mediaType: 'video'};
+    if (!file.type.startsWith('image/')) {
+      throw new Error('Please choose a valid image file (JPG, PNG, WEBP).');
     }
 
     if (file.size > 20 * 1024 * 1024) {
       throw new Error('Image size must be under 20 MB.');
     }
 
-    // Try server-side ImgBB proxy first if Node backend + IMGBB_API_KEY are configured
+    // 1. Try server-side ImgBB proxy when Node backend + IMGBB_API_KEY secret are configured
     try {
       const token = await auth.currentUser.getIdToken();
       const base64 = await fileToOptimizedBase64(file);
@@ -852,20 +876,15 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
       if (contentType.includes('application/json')) {
         const json = (await response.json()) as {url?: string};
         if (response.ok && json.url) {
-          return {url: json.url, mediaType: 'image'};
+          return json.url;
         }
       }
     } catch {
-      // Static hosting (e.g., Hostinger) or unavailable /api proxy falls through seamlessly to Firebase Storage
+      // Static hosting (Hostinger) or unavailable /api proxy falls through cleanly
     }
 
-    const firebaseUrl = await uploadToFirebaseStorage(file, 'images');
-    return {url: firebaseUrl, mediaType: 'image'};
-  };
-
-  const uploadImageToImgBB = async (file: File): Promise<string> => {
-    const res = await uploadMedia(file);
-    return res.url;
+    // 2. Automatic compact WebP/JPEG photo saved directly in Firestore (no Storage or env vars needed on Hostinger)
+    return await fileToCompactFirestoreDataUrl(file);
   };
 
   return (
@@ -905,7 +924,6 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
         fetchAdminInquiries,
         updateInquiryStatus,
         deleteInquiry,
-        uploadMedia,
         uploadImageToImgBB,
       }}
     >

@@ -20,7 +20,7 @@ export interface Product {
   unit: string;
   image: string;
   fallbackImage: string;
-  gallery: {src: string; alt: string; fallback: string; mediaType?: 'image' | 'video'}[];
+  gallery: {src: string; alt: string; fallback: string}[];
   shortDescription: string;
   description: string;
   highlights: string[];
@@ -204,13 +204,6 @@ export interface CategoryMeta {
   fallbackImage: string;
   parentId?: string;
   sortOrder?: number;
-}
-
-export function isVideoMedia(url?: string, explicitType?: 'image' | 'video'): boolean {
-  if (explicitType === 'video') return true;
-  if (!url) return false;
-  const clean = url.split('?')[0].toLowerCase();
-  return /\.(mp4|webm|mov|m4v|ogg)$/.test(clean) || url.includes('/videos/');
 }
 
 export const CATEGORIES: CategoryMeta[] = [

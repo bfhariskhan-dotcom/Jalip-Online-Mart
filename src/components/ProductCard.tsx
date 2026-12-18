@@ -1,8 +1,8 @@
-import {Package, Play, ShoppingBag} from 'lucide-react';
+import {Package, ShoppingBag} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {useCart} from '../context/CartContext';
-import {formatPKR, isVideoMedia, Product} from '../data/products';
+import {formatPKR, Product} from '../data/products';
 
 interface ProductCardProps {
   product: Product;
@@ -23,10 +23,6 @@ export function ProductCard({product}: ProductCardProps) {
     label: product.unit || 'Standard',
     priceOffset: 0,
   };
-  const coverIsVideo = isVideoMedia(imgSrc);
-  const hasVideoInGallery = (product.gallery || []).some((g) =>
-    isVideoMedia(g.src, g.mediaType),
-  );
 
   const handleImgError = () => {
     if (product.fallbackImage && imgSrc !== product.fallbackImage) {
@@ -39,20 +35,12 @@ export function ProductCard({product}: ProductCardProps) {
   return (
     <article className="perspective-card h-full min-w-0">
       <div className="card-3d-inner flex h-full flex-col overflow-hidden rounded-lg border border-[#0B3B2E]/10 bg-white shadow-[0_2px_10px_rgba(11,59,46,0.04)] hover:shadow-[0_14px_30px_rgba(11,59,46,0.1)]">
-        {/* Product Media Link -> Dedicated Product Page */}
+        {/* Product Image Link -> Dedicated Product Page */}
         <Link
           to={`/product/${product.slug}`}
           className="group relative block aspect-[4/3] w-full overflow-hidden bg-[#F2EDE3]"
         >
-          {coverIsVideo ? (
-            <video
-              src={imgSrc}
-              muted
-              playsInline
-              preload="metadata"
-              className="h-full w-full object-cover bg-black"
-            />
-          ) : !imgFailed ? (
+          {!imgFailed ? (
             <img
               src={imgSrc}
               alt={`${product.name} – ${product.categoryLabel}`}
@@ -70,13 +58,6 @@ export function ProductCard({product}: ProductCardProps) {
                 {product.name}
               </span>
             </div>
-          )}
-
-          {hasVideoInGallery && (
-            <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded bg-[#0B3B2E]/85 px-1.5 py-0.5 text-[10px] font-semibold text-[#FAF8F4] shadow-xs">
-              <Play className="h-2.5 w-2.5 fill-current" />
-              <span>Video</span>
-            </span>
           )}
         </Link>
 

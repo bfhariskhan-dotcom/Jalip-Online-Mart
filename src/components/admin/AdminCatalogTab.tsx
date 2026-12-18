@@ -1,7 +1,7 @@
-import {Copy, Edit3, Film, Images, Loader2, Plus, Search, Star, Trash2, X} from 'lucide-react';
+import {Copy, Edit3, Images, Loader2, Plus, Search, Star, Trash2, X} from 'lucide-react';
 import {ChangeEvent, FormEvent, useRef, useState} from 'react';
 import {useStore} from '../../context/StoreContext';
-import {CategoryMeta, formatPKR, isVideoMedia, Product} from '../../data/products';
+import {CategoryMeta, formatPKR, Product} from '../../data/products';
 import {ImageUploaderField} from './ImageUploaderField';
 
 function slugify(text: string): string {
@@ -56,7 +56,7 @@ export function AdminCatalogTab() {
     deleteAllProducts,
     saveCategory,
     deleteCategory,
-    uploadMedia,
+    uploadImageToImgBB,
   } = useStore();
 
   const [subTab, setSubTab] = useState<'products' | 'categories'>('products');
@@ -123,20 +123,18 @@ export function AdminCatalogTab() {
     const cleanGallery = (editingProduct.gallery || [])
       .map((g) => {
         const src = g.src.trim();
-        const mediaType: 'image' | 'video' =
-          g.mediaType || (isVideoMedia(src) ? 'video' : 'image');
+        const fallback = src.startsWith('data:') ? '' : g.fallback?.trim() || src;
         return {
           src,
           alt: g.alt?.trim() || editingProduct.name.trim(),
-          fallback: g.fallback?.trim() || src,
-          mediaType,
+          fallback,
         };
       })
       .filter((g) => g.src.length > 0);
 
     const primaryUrl = cleanGallery[0]?.src || editingProduct.image.trim();
     if (!editingProduct.name.trim() || !primaryUrl) {
-      setProdNotice('Product Name and at least one Photo or Video are required.');
+      setProdNotice('Product Name and at least one Image are required.');
       return;
     }
 
@@ -147,13 +145,11 @@ export function AdminCatalogTab() {
             {
               src: primaryUrl,
               alt: editingProduct.name.trim(),
-              fallback: primaryUrl,
-              mediaType: isVideoMedia(primaryUrl) ? ('video' as const) : ('image' as const),
+              fallback: primaryUrl.startsWith('data:') ? '' : primaryUrl,
             },
           ];
 
-    const coverItem =
-      finalGallery.find((g) => !isVideoMedia(g.src, g.mediaType)) || finalGallery[0];
+    const coverItem = finalGallery[0];
 
     setSavingProduct(true);
     setProdNotice('');
@@ -168,7 +164,9 @@ export function AdminCatalogTab() {
         ...editingProduct,
         slug: nextSlug,
         image: coverItem.src,
-        fallbackImage: coverItem.fallback || coverItem.src,
+        fallbackImage: coverItem.src.startsWith('data:')
+          ? ''
+          : coverItem.fallback || coverItem.src,
         categoryLabel: catObj?.label || editingProduct.categoryLabel,
         subcategory: subObj?.id || '',
         subcategoryLabel: subObj?.label || '',
@@ -240,57 +238,50 @@ export function AdminCatalogTab() {
     }
   };
 
-  const handleMultiMediaUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+  const handleMultiImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const fileList = e.target.files;
     if (!fileList || fileList.length === 0 || !editingProduct) return;
 
-    const files = Array.from(fileList).filter((f) => {
-      if (f.type.startsWith('image/')) return f.size <= 20 * 1024 * 1024;
-      if (f.type.startsWith('video/')) return f.size <= 60 * 1024 * 1024;
-      return false;
-    });
+    const files = Array.from(fileList).filter(
+      (f) => f.type.startsWith('image/') && f.size <= 20 * 1024 * 1024,
+    );
     if (files.length === 0) {
-      setMultiUploadStatus(
-        'Please select valid images (max 20 MB) or videos (max 60 MB).',
-      );
+      setMultiUploadStatus('Please select valid image files under 20 MB each.');
       return;
     }
 
     setMultiUploading(true);
-    setMultiUploadStatus(`Uploading 1 of ${files.length} files...`);
+    setMultiUploadStatus(`Uploading 1 of ${files.length} images...`);
 
-    const uploadedItems: Array<{url: string; mediaType: 'image' | 'video'}> = [];
+    const uploadedUrls: string[] = [];
     const errors: string[] = [];
 
     for (let i = 0; i < files.length; i++) {
-      setMultiUploadStatus(`Uploading ${i + 1} of ${files.length} files...`);
+      setMultiUploadStatus(`Uploading ${i + 1} of ${files.length} images...`);
       try {
-        const result = await uploadMedia(files[i]);
-        uploadedItems.push(result);
+        const url = await uploadImageToImgBB(files[i]);
+        uploadedUrls.push(url);
       } catch (err) {
         errors.push(err instanceof Error ? err.message : `Failed ${files[i].name}`);
       }
     }
 
-    if (uploadedItems.length > 0) {
+    if (uploadedUrls.length > 0) {
       setEditingProduct((prev) => {
         if (!prev) return prev;
         const existing = (prev.gallery || []).filter((g) => g.src.trim().length > 0);
-        const appended = uploadedItems.map((item) => ({
-          src: item.url,
-          alt: prev.name || 'Product media',
-          fallback: item.url,
-          mediaType: item.mediaType,
+        const appended = uploadedUrls.map((url) => ({
+          src: url,
+          alt: prev.name || 'Product photo',
+          fallback: url.startsWith('data:') ? '' : url,
         }));
         const nextGallery = [...existing, ...appended];
-        const firstImage =
-          nextGallery.find((g) => !isVideoMedia(g.src, g.mediaType)) || nextGallery[0];
-        const firstSrc = firstImage?.src || prev.image;
+        const firstSrc = nextGallery[0]?.src || prev.image;
 
         return {
           ...prev,
           image: firstSrc,
-          fallbackImage: prev.fallbackImage || firstSrc,
+          fallbackImage: firstSrc.startsWith('data:') ? '' : prev.fallbackImage || firstSrc,
           gallery: nextGallery,
         };
       });
@@ -298,11 +289,11 @@ export function AdminCatalogTab() {
 
     if (errors.length > 0) {
       setMultiUploadStatus(
-        `Uploaded ${uploadedItems.length}/${files.length}. Error: ${errors[0]}`,
+        `Uploaded ${uploadedUrls.length}/${files.length}. Error: ${errors[0]}`,
       );
     } else {
       setMultiUploadStatus(
-        `Successfully uploaded ${uploadedItems.length} ${uploadedItems.length === 1 ? 'file' : 'files'}.`,
+        `Successfully uploaded ${uploadedUrls.length} ${uploadedUrls.length === 1 ? 'photo' : 'photos'}.`,
       );
     }
 
@@ -341,7 +332,9 @@ export function AdminCatalogTab() {
         ...editingCategory,
         id: catId,
         image: resolvedImage,
-        fallbackImage: editingCategory.fallbackImage || resolvedImage,
+        fallbackImage: resolvedImage.startsWith('data:')
+          ? ''
+          : editingCategory.fallbackImage || resolvedImage,
         parentId: editingCategory.parentId || '',
       });
       setEditingCategory(null);
@@ -677,16 +670,16 @@ export function AdminCatalogTab() {
                 </div>
               </div>
 
-              {/* Unified Product Photos, Videos & Gallery */}
+              {/* Unified Product Photos & Multi-Image Gallery */}
               <div className="rounded-md border border-[#0B3B2E]/15 bg-[#FAF8F4] p-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <span className="text-xs font-bold text-[#141A18]">
-                      Product Photos &amp; Videos / Gallery *
+                      Product Images / Gallery *
                     </span>
                     <p className="text-[11px] text-[#55615C]">
-                      Upload one or multiple photos &amp; product videos together. The first photo
-                      automatically appears on store cards.
+                      Upload one or multiple photos together into the product gallery. The first
+                      photo automatically appears on product cards.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -694,8 +687,8 @@ export function AdminCatalogTab() {
                       ref={multiFileRef}
                       type="file"
                       multiple
-                      accept="image/*,video/*"
-                      onChange={handleMultiMediaUpload}
+                      accept="image/*"
+                      onChange={handleMultiImageUpload}
                       className="hidden"
                     />
                     <button
@@ -712,7 +705,7 @@ export function AdminCatalogTab() {
                       ) : (
                         <>
                           <Images className="h-3.5 w-3.5 text-[#D4A84B]" />
-                          <span>Upload Photos / Videos</span>
+                          <span>Upload Images</span>
                         </>
                       )}
                     </button>
@@ -733,7 +726,7 @@ export function AdminCatalogTab() {
                       }
                       className="rounded-md border border-[#0B3B2E]/20 bg-white px-3 py-2 text-xs font-semibold text-[#0B3B2E] hover:bg-[#F2EDE3] cursor-pointer"
                     >
-                      + Paste Media URL
+                      + Paste Image URL
                     </button>
                   </div>
                 </div>
@@ -754,126 +747,96 @@ export function AdminCatalogTab() {
 
                 {editingProduct.gallery.length === 0 ? (
                   <div className="rounded-md border border-dashed border-[#0B3B2E]/25 bg-white/70 p-6 text-center text-xs text-[#55615C]">
-                    No photos or videos added yet. Click <strong>Upload Photos / Videos</strong> to
-                    select multiple photos and product clips at once.
+                    No images added yet. Click <strong>Upload Images</strong> to select one or more
+                    photos at once.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {editingProduct.gallery.map((media, idx) => {
-                      const itemIsVideo = isVideoMedia(media.src, media.mediaType);
-                      return (
-                        <div
-                          key={idx}
-                          className="flex flex-col gap-2.5 rounded-md border border-[#0B3B2E]/15 bg-white p-3"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[11px] font-bold text-[#141A18]">
-                                {itemIsVideo ? `Video #${idx + 1}` : `Photo #${idx + 1}`}
+                    {editingProduct.gallery.map((media, idx) => (
+                      <div
+                        key={idx}
+                        className="flex flex-col gap-2.5 rounded-md border border-[#0B3B2E]/15 bg-white p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-bold text-[#141A18]">
+                              Photo #{idx + 1}
+                            </span>
+                            {idx === 0 && (
+                              <span className="rounded bg-[#0B3B2E] px-1.5 py-0.5 text-[10px] font-semibold text-[#FAF8F4]">
+                                Cover
                               </span>
-                              {itemIsVideo && (
-                                <span className="inline-flex items-center gap-1 rounded bg-[#B8862D]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#8F651C]">
-                                  <Film className="h-2.5 w-2.5" />
-                                  Video
-                                </span>
-                              )}
-                              {idx === 0 && !itemIsVideo && (
-                                <span className="rounded bg-[#0B3B2E] px-1.5 py-0.5 text-[10px] font-semibold text-[#FAF8F4]">
-                                  Cover
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-2">
-                              {idx > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const next = [...editingProduct.gallery];
-                                    const [picked] = next.splice(idx, 1);
-                                    next.unshift(picked);
-                                    const cover =
-                                      next.find((g) => !isVideoMedia(g.src, g.mediaType)) || next[0];
-                                    setEditingProduct({
-                                      ...editingProduct,
-                                      image: cover?.src || '',
-                                      gallery: next,
-                                    });
-                                  }}
-                                  className="text-[11px] font-semibold text-[#0B3B2E] hover:text-[#B8862D] cursor-pointer"
-                                >
-                                  Make #1
-                                </button>
-                              )}
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {idx > 0 && (
                               <button
                                 type="button"
                                 onClick={() => {
-                                  const next = editingProduct.gallery.filter((_, i) => i !== idx);
-                                  const cover =
-                                    next.find((g) => !isVideoMedia(g.src, g.mediaType)) || next[0];
+                                  const next = [...editingProduct.gallery];
+                                  const [picked] = next.splice(idx, 1);
+                                  next.unshift(picked);
                                   setEditingProduct({
                                     ...editingProduct,
-                                    image: cover?.src || '',
+                                    image: next[0]?.src || '',
                                     gallery: next,
                                   });
                                 }}
-                                className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                                className="text-[11px] font-semibold text-[#0B3B2E] hover:text-[#B8862D] cursor-pointer"
                               >
-                                Remove
+                                Make #1
                               </button>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-3">
-                            <div className="h-16 w-20 shrink-0 overflow-hidden rounded border border-[#0B3B2E]/15 bg-[#F2EDE3]">
-                              {media.src ? (
-                                itemIsVideo ? (
-                                  <video
-                                    src={media.src}
-                                    muted
-                                    playsInline
-                                    preload="metadata"
-                                    className="h-full w-full object-cover bg-black"
-                                  />
-                                ) : (
-                                  <img
-                                    src={media.src}
-                                    alt={media.alt || editingProduct.name}
-                                    referrerPolicy="no-referrer"
-                                    className="h-full w-full object-cover"
-                                  />
-                                )
-                              ) : (
-                                <div className="flex h-full w-full items-center justify-center text-[10px] text-[#78847F]">
-                                  Preview
-                                </div>
-                              )}
-                            </div>
-                            <input
-                              type="text"
-                              value={media.src}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                const next = [...editingProduct.gallery];
-                                next[idx] = {
-                                  ...media,
-                                  src: val,
-                                  mediaType: isVideoMedia(val) ? 'video' : 'image',
-                                };
-                                const cover =
-                                  next.find((g) => !isVideoMedia(g.src, g.mediaType)) || next[0];
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = editingProduct.gallery.filter((_, i) => i !== idx);
                                 setEditingProduct({
                                   ...editingProduct,
-                                  image: cover?.src || val,
+                                  image: next[0]?.src || '',
                                   gallery: next,
                                 });
                               }}
-                              placeholder="https://... photo or video link"
-                              className="flex-1 min-w-0 rounded border border-[#0B3B2E]/20 bg-[#FAF8F4] px-2.5 py-2 text-xs text-[#141A18] focus:border-[#0B3B2E] focus:bg-white focus:outline-none"
-                            />
+                              className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                            >
+                              Remove
+                            </button>
                           </div>
                         </div>
-                      );
-                    })}
+
+                        <div className="flex items-center gap-3">
+                          <div className="h-16 w-20 shrink-0 overflow-hidden rounded border border-[#0B3B2E]/15 bg-[#F2EDE3]">
+                            {media.src ? (
+                              <img
+                                src={media.src}
+                                alt={media.alt || editingProduct.name}
+                                referrerPolicy="no-referrer"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center text-[10px] text-[#78847F]">
+                                Preview
+                              </div>
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            value={media.src}
+                            onChange={(e) => {
+                              const next = [...editingProduct.gallery];
+                              next[idx] = {...media, src: e.target.value};
+                              setEditingProduct({
+                                ...editingProduct,
+                                image: idx === 0 ? e.target.value : editingProduct.image,
+                                gallery: next,
+                              });
+                            }}
+                            placeholder="https://... or uploaded image link"
+                            className="flex-1 min-w-0 rounded border border-[#0B3B2E]/20 bg-[#FAF8F4] px-2.5 py-2 text-xs text-[#141A18] focus:border-[#0B3B2E] focus:bg-white focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
@@ -1133,27 +1096,17 @@ export function AdminCatalogTab() {
                 key={product.id}
                 className="flex items-center gap-3.5 rounded-lg border border-[#0B3B2E]/12 bg-white p-3.5"
               >
-                {isVideoMedia(product.image) ? (
-                  <video
-                    src={product.image}
-                    muted
-                    playsInline
-                    preload="metadata"
-                    className="h-16 w-20 shrink-0 rounded object-cover bg-black"
-                  />
-                ) : (
-                  <img
-                    src={product.image}
-                    alt={product.name}
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      if (product.fallbackImage && e.currentTarget.src !== product.fallbackImage) {
-                        e.currentTarget.src = product.fallbackImage;
-                      }
-                    }}
-                    className="h-16 w-20 shrink-0 rounded object-cover bg-[#F2EDE3]"
-                  />
-                )}
+                <img
+                  src={product.image}
+                  alt={product.name}
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    if (product.fallbackImage && e.currentTarget.src !== product.fallbackImage) {
+                      e.currentTarget.src = product.fallbackImage;
+                    }
+                  }}
+                  className="h-16 w-20 shrink-0 rounded object-cover bg-[#F2EDE3]"
+                />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-[#B8862D] truncate">

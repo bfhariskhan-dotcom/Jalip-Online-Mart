@@ -1,7 +1,6 @@
 import {
   Check,
   Minus,
-  Play,
   Plus,
   ShieldCheck,
   ShoppingBag,
@@ -15,7 +14,7 @@ import {ProductCard} from '../components/ProductCard';
 import {WhatsAppGlyph} from '../components/SocialIcons';
 import {useCart} from '../context/CartContext';
 import {useStore} from '../context/StoreContext';
-import {formatPKR, isVideoMedia} from '../data/products';
+import {formatPKR} from '../data/products';
 import {trackViewItem} from '../lib/analytics';
 
 export function ProductDetailPage() {
@@ -79,9 +78,7 @@ export function ProductDetailPage() {
     src: product.image,
     alt: product.name,
     fallback: product.fallbackImage,
-    mediaType: isVideoMedia(product.image) ? ('video' as const) : ('image' as const),
   };
-  const activeIsVideo = isVideoMedia(activeMedia.src, activeMedia.mediaType);
 
   const relatedProducts = products
     .filter((p) => p.id !== product.id && (p.category === product.category || p.featured))
@@ -117,7 +114,7 @@ export function ProductDetailPage() {
   const productImages = Array.from(
     new Set(
       [product.image, ...(product.gallery || []).map((g) => g.src)].filter(
-        (src) => typeof src === 'string' && src.trim().length > 0 && !isVideoMedia(src),
+        (src) => typeof src === 'string' && src.trim().length > 0,
       ),
     ),
   );
@@ -178,81 +175,51 @@ export function ProductDetailPage() {
         {/* Left Sticky Gallery */}
         <div className="lg:col-span-6 lg:sticky lg:top-24 space-y-4">
           <div className="overflow-hidden rounded-lg border border-[#0B3B2E]/10 bg-[#F2EDE3] aspect-[4/3]">
-            {activeIsVideo ? (
-              <video
-                src={activeMedia.src}
-                controls
-                playsInline
-                preload="metadata"
-                className="h-full w-full object-contain bg-black"
-              />
-            ) : (
-              <img
-                src={activeMedia.src}
-                alt={activeMedia.alt || `${product.name} – ${product.categoryLabel}`}
-                title={product.name}
-                decoding="async"
-                referrerPolicy="no-referrer"
-                onError={(e) => {
-                  if (activeMedia.fallback && e.currentTarget.src !== activeMedia.fallback) {
-                    e.currentTarget.src = activeMedia.fallback;
-                  }
-                }}
-                className="h-full w-full object-cover transition-transform duration-500 hover:scale-[1.03]"
-              />
-            )}
+            <img
+              src={activeMedia.src}
+              alt={activeMedia.alt || `${product.name} – ${product.categoryLabel}`}
+              title={product.name}
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                if (activeMedia.fallback && e.currentTarget.src !== activeMedia.fallback) {
+                  e.currentTarget.src = activeMedia.fallback;
+                }
+              }}
+              className="h-full w-full object-cover transition-transform duration-500 hover:scale-[1.03]"
+            />
           </div>
 
           {product.gallery.length > 1 && (
             <div className="grid grid-cols-4 gap-3">
-              {product.gallery.map((media, idx) => {
-                const thumbIsVideo = isVideoMedia(media.src, media.mediaType);
-                return (
-                  <button
-                    key={`${media.src}-${idx}`}
-                    type="button"
-                    onClick={() => setSelectedGalleryIdx(idx)}
-                    aria-label={`View ${thumbIsVideo ? 'video' : 'image'} ${idx + 1} for ${product.name}`}
-                    className={`relative overflow-hidden rounded-md border aspect-[4/3] bg-[#F2EDE3] transition-all cursor-pointer ${
-                      idx === selectedGalleryIdx
-                        ? 'border-[#0B3B2E] ring-2 ring-[#0B3B2E]/25'
-                        : 'border-[#0B3B2E]/15 opacity-75 hover:opacity-100'
-                    }`}
-                  >
-                    {thumbIsVideo ? (
-                      <>
-                        <video
-                          src={media.src}
-                          muted
-                          playsInline
-                          preload="metadata"
-                          className="h-full w-full object-cover bg-black"
-                        />
-                        <span className="absolute inset-0 flex items-center justify-center bg-black/25">
-                          <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#0B3B2E] shadow-xs">
-                            <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
-                          </span>
-                        </span>
-                      </>
-                    ) : (
-                      <img
-                        src={media.src}
-                        alt={media.alt || `${product.name} view ${idx + 1}`}
-                        title={`${product.name} (${idx + 1})`}
-                        loading="lazy"
-                        decoding="async"
-                        referrerPolicy="no-referrer"
-                        onError={(e) => {
-                          if (media.fallback && e.currentTarget.src !== media.fallback) {
-                            e.currentTarget.src = media.fallback;
-                          }
-                        }}
-                        className="h-full w-full object-cover"
-                      />
-                    )}
-                  </button>
-                );
-              })}
+              {product.gallery.map((media, idx) => (
+                <button
+                  key={`${media.src}-${idx}`}
+                  type="button"
+                  onClick={() => setSelectedGalleryIdx(idx)}
+                  aria-label={`View image ${idx + 1} for ${product.name}`}
+                  className={`overflow-hidden rounded-md border aspect-[4/3] bg-[#F2EDE3] transition-all cursor-pointer ${
+                    idx === selectedGalleryIdx
+                      ? 'border-[#0B3B2E] ring-2 ring-[#0B3B2E]/25'
+                      : 'border-[#0B3B2E]/15 opacity-75 hover:opacity-100'
+                  }`}
+                >
+                  <img
+                    src={media.src}
+                    alt={media.alt || `${product.name} view ${idx + 1}`}
+                    title={`${product.name} (${idx + 1})`}
+                    loading="lazy"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      if (media.fallback && e.currentTarget.src !== media.fallback) {
+                        e.currentTarget.src = media.fallback;
+                      }
+                    }}
+                    className="h-full w-full object-cover"
+                  />
+                </button>
+              ))}
             </div>
           )}
         </div>
