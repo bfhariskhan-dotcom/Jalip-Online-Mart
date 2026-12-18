@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Allow: /shop
+Allow: /shop/category/
+Allow: /product/
+Allow: /services
+Allow: /about
+Allow: /contact
+Disallow: /admin
+Disallow: /checkout
+Disallow: /api/
+
+Sitemap: https://jalipmart.online/sitemap.xml

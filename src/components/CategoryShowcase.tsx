@@ -4,7 +4,7 @@ import {useStore} from '../context/StoreContext';
 
 export function CategoryShowcase() {
   const {categories} = useStore();
-  const departments = categories.filter((c) => c.id !== 'all');
+  const departments = categories.filter((c) => c.id !== 'all' && !c.parentId);
 
   return (
     <section

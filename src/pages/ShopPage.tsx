@@ -11,17 +11,36 @@ type SortOption = 'featured' | 'price-asc' | 'price-desc';
 
 export function ShopPage() {
   const {products, categories, settings} = useStore();
-  const {categoryId: routeCategoryId} = useParams<{categoryId?: string}>();
+  const {categoryId: routeCategoryId, subcategoryId: routeSubcategoryId} = useParams<{
+    categoryId?: string;
+    subcategoryId?: string;
+  }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
+  const mainCategories = useMemo(
+    () => categories.filter((c) => !c.parentId),
+    [categories],
+  );
   const queryParam = searchParams.get('q') || '';
   const rawCategory = routeCategoryId || searchParams.get('category') || 'all';
-  const resolvedCategory: CategoryId = categories.some((c) => c.id === rawCategory)
+  const resolvedCategory: CategoryId = mainCategories.some((c) => c.id === rawCategory)
     ? rawCategory
     : 'all';
 
+  const childSubcategories = useMemo(
+    () =>
+      resolvedCategory === 'all'
+        ? []
+        : categories.filter((c) => c.parentId === resolvedCategory),
+    [categories, resolvedCategory],
+  );
+
+  const rawSub = routeSubcategoryId || searchParams.get('sub') || '';
+  const resolvedSubcategory = childSubcategories.some((s) => s.id === rawSub) ? rawSub : '';
+
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>(resolvedCategory);
+  const [selectedSubcategory, setSelectedSubcategory] = useState<string>(resolvedSubcategory);
   const [query, setQuery] = useState(queryParam);
   const [sortBy, setSortBy] = useState<SortOption>('featured');
 
@@ -30,11 +49,16 @@ export function ShopPage() {
   }, [resolvedCategory]);
 
   useEffect(() => {
+    setSelectedSubcategory(resolvedSubcategory);
+  }, [resolvedSubcategory]);
+
+  useEffect(() => {
     setQuery(queryParam);
   }, [queryParam]);
 
   const handleCategoryChange = (id: CategoryId) => {
     setSelectedCategory(id);
+    setSelectedSubcategory('');
     const trimmedQ = query.trim();
     const qs = trimmedQ ? `?q=${encodeURIComponent(trimmedQ)}` : '';
     if (id === 'all') {
@@ -44,17 +68,30 @@ export function ShopPage() {
     }
   };
 
+  const handleSubcategoryChange = (subId: string) => {
+    setSelectedSubcategory(subId);
+    const trimmedQ = query.trim();
+    const qs = trimmedQ ? `?q=${encodeURIComponent(trimmedQ)}` : '';
+    if (!subId) {
+      navigate(`/shop/category/${selectedCategory}${qs}`);
+    } else {
+      navigate(`/shop/category/${selectedCategory}/${subId}${qs}`);
+    }
+  };
+
   const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = products.filter((p) => {
       const matchesCat = selectedCategory === 'all' || p.category === selectedCategory;
+      const matchesSub = !selectedSubcategory || p.subcategory === selectedSubcategory;
       const matchesQuery =
         !q ||
         p.name.toLowerCase().includes(q) ||
         p.categoryLabel.toLowerCase().includes(q) ||
+        (p.subcategoryLabel && p.subcategoryLabel.toLowerCase().includes(q)) ||
         p.shortDescription.toLowerCase().includes(q) ||
         p.shopSource.toLowerCase().includes(q);
-      return matchesCat && matchesQuery;
+      return matchesCat && matchesSub && matchesQuery;
     });
 
     if (sortBy === 'price-asc') {
@@ -64,37 +101,61 @@ export function ShopPage() {
       return [...list].sort((a, b) => b.price - a.price);
     }
     return list;
-  }, [products, selectedCategory, query, sortBy]);
+  }, [products, selectedCategory, selectedSubcategory, query, sortBy]);
 
-  const activeCategoryMeta = categories.find((c) => c.id === selectedCategory) ?? categories[0];
+  const activeCategoryMeta = mainCategories.find((c) => c.id === selectedCategory) ?? mainCategories[0];
+  const activeSubcategoryMeta = childSubcategories.find((s) => s.id === selectedSubcategory);
+
   const canonicalPath =
-    selectedCategory === 'all' ? '/shop' : `/shop/category/${selectedCategory}`;
+    selectedCategory === 'all'
+      ? '/shop'
+      : selectedSubcategory
+        ? `/shop/category/${selectedCategory}/${selectedSubcategory}`
+        : `/shop/category/${selectedCategory}`;
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
   const breadcrumbItems =
     selectedCategory === 'all'
       ? [{label: 'Home', to: '/'}, {label: 'Shop'}]
-      : [
-          {label: 'Home', to: '/'},
-          {label: 'Shop', to: '/shop'},
-          {label: activeCategoryMeta?.label ?? 'Category'},
-        ];
+      : activeSubcategoryMeta
+        ? [
+            {label: 'Home', to: '/'},
+            {label: 'Shop', to: '/shop'},
+            {label: activeCategoryMeta?.label ?? 'Category', to: `/shop/category/${selectedCategory}`},
+            {label: activeSubcategoryMeta.label},
+          ]
+        : [
+            {label: 'Home', to: '/'},
+            {label: 'Shop', to: '/shop'},
+            {label: activeCategoryMeta?.label ?? 'Category'},
+          ];
+
+  const headingLabel = activeSubcategoryMeta
+    ? `${activeCategoryMeta?.label} – ${activeSubcategoryMeta.label}`
+    : activeCategoryMeta?.label ?? 'All Products';
+
+  const headingSummary =
+    (activeSubcategoryMeta?.summary && activeSubcategoryMeta.summary.trim()) ||
+    activeCategoryMeta?.summary ||
+    '';
 
   const pageTitle =
     selectedCategory === 'all'
       ? `All Products – ${settings.brandName}`
-      : `${activeCategoryMeta?.label} – ${settings.brandName}`;
+      : activeSubcategoryMeta
+        ? `${activeSubcategoryMeta.label} (${activeCategoryMeta?.label}) – ${settings.brandName}`
+        : `${activeCategoryMeta?.label} – ${settings.brandName}`;
   const pageDescription =
     selectedCategory === 'all'
       ? 'Browse beauty creams, cosmetics, baby care, hosiery, gift sets, tailoring laces, and general store items at Jalip Online Mart.'
-      : `${activeCategoryMeta?.label}: ${activeCategoryMeta?.summary}. Cash on Delivery from Jalip Online Mart, Main Bazaar Tobah.`;
+      : `${headingLabel}: ${headingSummary}. Cash on Delivery from Jalip Online Mart, Main Bazaar Tobah.`;
 
   const collectionSchema = [
     buildBreadcrumbSchema(breadcrumbItems, origin),
     {
       '@context': 'https://schema.org',
       '@type': 'CollectionPage',
-      name: activeCategoryMeta?.label ?? 'All Products',
+      name: headingLabel,
       description: pageDescription,
       url: `${origin}${canonicalPath}`,
       mainEntity: {
@@ -115,9 +176,9 @@ export function ShopPage() {
       <DocumentMeta
         title={pageTitle}
         description={pageDescription}
-        keywords={`${activeCategoryMeta?.label}, Jalip Online Mart, Jalip Traders, Raja Lace, Tobah, Cash on Delivery`}
+        keywords={`${headingLabel}, Jalip Online Mart, Jalip Traders, Raja Lace, Tobah, Cash on Delivery`}
         canonicalPath={canonicalPath}
-        ogImage={activeCategoryMeta?.image}
+        ogImage={activeSubcategoryMeta?.image || activeCategoryMeta?.image}
         robots={query.trim() ? 'noindex, follow' : 'index, follow'}
         schema={collectionSchema}
       />
@@ -130,11 +191,9 @@ export function ShopPage() {
           Store Catalog
         </p>
         <h1 className="mt-2 text-3xl sm:text-4xl lg:text-5xl font-bold text-[#141A18]">
-          {activeCategoryMeta?.label ?? 'All Products'}
+          {headingLabel}
         </h1>
-        <p className="mt-2 max-w-2xl text-sm sm:text-base text-[#55615C]">
-          {activeCategoryMeta?.summary ?? ''}
-        </p>
+        <p className="mt-2 max-w-2xl text-sm sm:text-base text-[#55615C]">{headingSummary}</p>
       </div>
 
       {/* Filter & Search Bar */}
@@ -172,9 +231,9 @@ export function ShopPage() {
           </div>
         </div>
 
-        {/* Category Filter Tabs */}
+        {/* Main Category Filter Tabs */}
         <div className="flex flex-wrap items-center gap-2">
-          {categories.map((cat) => {
+          {mainCategories.map((cat) => {
             const active = selectedCategory === cat.id;
             return (
               <button
@@ -192,6 +251,43 @@ export function ShopPage() {
             );
           })}
         </div>
+
+        {/* Subcategory Filter Bar (Shown when active Main Category has Subcategories) */}
+        {childSubcategories.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#0B3B2E]/10 bg-[#F2EDE3]/70 p-2.5">
+            <span className="px-1.5 text-[11px] font-bold uppercase tracking-wider text-[#55615C]">
+              Subcategories:
+            </span>
+            <button
+              type="button"
+              onClick={() => handleSubcategoryChange('')}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                !selectedSubcategory
+                  ? 'bg-[#B8862D] text-white'
+                  : 'border border-[#0B3B2E]/15 bg-white text-[#47544F] hover:text-[#141A18]'
+              }`}
+            >
+              All {activeCategoryMeta?.label}
+            </button>
+            {childSubcategories.map((sub) => {
+              const active = selectedSubcategory === sub.id;
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => handleSubcategoryChange(sub.id)}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-[#B8862D] text-white'
+                      : 'border border-[#0B3B2E]/15 bg-white text-[#47544F] hover:text-[#141A18]'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* 2-Column Mobile Product Grid */}
@@ -199,18 +295,22 @@ export function ShopPage() {
         <div className="mt-12 rounded-lg border border-[#0B3B2E]/10 bg-white px-6 py-16 text-center">
           <h2 className="text-xl font-semibold text-[#141A18]">No matching products found</h2>
           <p className="mt-2 text-sm text-[#55615C]">
-            Try clearing your search filter or switching to All Products.
+            {products.length === 0
+              ? 'New products are being added to our Main Bazaar catalog. Please check back shortly or message us on WhatsApp.'
+              : 'Try clearing your search filter or switching to All Products.'}
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              setQuery('');
-              handleCategoryChange('all');
-            }}
-            className="mt-5 rounded-md bg-[#0B3B2E] px-5 py-2.5 text-sm font-semibold text-[#FAF8F4] hover:bg-[#135342] transition-colors cursor-pointer"
-          >
-            Reset Filters
-          </button>
+          {(query || selectedCategory !== 'all' || selectedSubcategory) && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                handleCategoryChange('all');
+              }}
+              className="mt-5 rounded-md bg-[#0B3B2E] px-5 py-2.5 text-sm font-semibold text-[#FAF8F4] hover:bg-[#135342] transition-colors cursor-pointer"
+            >
+              Reset Filters
+            </button>
+          )}
         </div>
       ) : (
         <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">

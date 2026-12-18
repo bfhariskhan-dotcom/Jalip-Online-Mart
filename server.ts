@@ -125,20 +125,16 @@ function escapeXml(value: string): string {
     .replace(/'/g, '&apos;');
 }
 
-function extractBundledSlugs(): string[] {
-  try {
-    const filePath = path.resolve(__dirname, 'src/data/products.ts');
-    const source = fs.readFileSync(filePath, 'utf8');
-    const matches = source.matchAll(/\bslug:\s*'([a-z0-9-]+)'/g);
-    const set = new Set<string>();
-    for (const m of matches) {
-      if (m[1]) set.add(m[1]);
-    }
-    return Array.from(set);
-  } catch {
-    return [];
-  }
-}
+const LEGACY_DUMMY_PRODUCT_IDS = new Set<string>([
+  'bc-01', 'bc-02', 'bc-03', 'bc-04', 'bc-05',
+  'cs-01', 'cs-02', 'cs-03', 'cs-04', 'cs-05',
+  'co-01', 'co-02', 'co-03', 'co-04', 'co-05',
+  'bb-01', 'bb-02', 'bb-03', 'bb-04', 'bb-05',
+  'hg-01', 'hg-02', 'hg-03', 'hg-04', 'hg-05',
+  'tl-01', 'tl-02', 'tl-03', 'tl-04', 'tl-05',
+  'gs-01', 'gs-02', 'gs-03', 'gs-04', 'gs-05',
+  'prod_1797520536370_ewnuwg',
+]);
 
 async function fetchFirestoreSitemapEntries(): Promise<{
   categoryIds: string[];
@@ -165,9 +161,11 @@ async function fetchFirestoreSitemapEntries(): Promise<{
 
     if (prodRes.ok) {
       const prodJson = (await prodRes.json()) as {
-        documents?: Array<{fields?: {slug?: {stringValue?: string}}}>;
+        documents?: Array<{name?: string; fields?: {slug?: {stringValue?: string}}}>;
       };
       for (const doc of prodJson.documents || []) {
+        const docId = doc.name?.split('/').pop() || '';
+        if (LEGACY_DUMMY_PRODUCT_IDS.has(docId)) continue;
         const slug = doc.fields?.slug?.stringValue?.trim();
         if (slug) productSlugs.add(slug);
       }
@@ -175,21 +173,20 @@ async function fetchFirestoreSitemapEntries(): Promise<{
 
     if (catRes.ok) {
       const catJson = (await catRes.json()) as {
-        documents?: Array<{fields?: {id?: {stringValue?: string}}}>;
+        documents?: Array<{
+          fields?: {id?: {stringValue?: string}; parentId?: {stringValue?: string}};
+        }>;
       };
       for (const doc of catJson.documents || []) {
         const id = doc.fields?.id?.stringValue?.trim();
-        if (id && id !== 'all') categoryIds.add(id);
+        const parentId = doc.fields?.parentId?.stringValue?.trim();
+        if (id && id !== 'all') {
+          categoryIds.add(parentId ? `${parentId}/${id}` : id);
+        }
       }
     }
   } catch {
-    // Fall back gracefully to bundled product slugs
-  }
-
-  if (productSlugs.size === 0) {
-    for (const slug of extractBundledSlugs()) {
-      productSlugs.add(slug);
-    }
+    // Fall back gracefully
   }
 
   return {

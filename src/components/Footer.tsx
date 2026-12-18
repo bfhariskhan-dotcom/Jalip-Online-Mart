@@ -6,7 +6,7 @@ import {SocialIcons} from './SocialIcons';
 
 export function Footer() {
   const {categories, settings} = useStore();
-  const departments = categories.filter((c) => c.id !== 'all');
+  const departments = categories.filter((c) => c.id !== 'all' && !c.parentId);
   const telHref = `tel:+${settings.whatsappNumber.replace(/\D/g, '')}`;
 
   return (

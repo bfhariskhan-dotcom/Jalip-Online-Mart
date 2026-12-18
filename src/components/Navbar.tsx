@@ -9,6 +9,7 @@ export function Navbar() {
   const {pathname} = useLocation();
   const {totalItems, openDrawer} = useCart();
   const {categories} = useStore();
+  const mainCategories = categories.filter((c) => !c.parentId);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [desktopDropdownOpen, setDesktopDropdownOpen] = useState(false);
   const [mobileCollectionOpen, setMobileCollectionOpen] = useState(false);
@@ -81,10 +82,10 @@ export function Navbar() {
             {desktopDropdownOpen && (
               <div className="absolute left-0 top-full pt-2.5 w-60 z-50">
                 <div className="rounded-lg border border-[#0B3B2E]/12 bg-white p-2 shadow-xl">
-                  {categories.map((cat) => (
+                  {mainCategories.map((cat) => (
                     <Link
                       key={cat.id}
-                      to={cat.id === 'all' ? '/shop' : `/shop?category=${cat.id}`}
+                      to={cat.id === 'all' ? '/shop' : `/shop/category/${cat.id}`}
                       onClick={() => setDesktopDropdownOpen(false)}
                       className="block rounded-md px-3.5 py-2 text-sm font-medium text-[#141A18] hover:bg-[#F2EDE3] hover:text-[#0B3B2E] transition-colors"
                     >
@@ -189,10 +190,10 @@ export function Navbar() {
 
               {mobileCollectionOpen && (
                 <div className="mt-1 ml-3 border-l border-[#0B3B2E]/15 pl-3 space-y-1">
-                  {categories.map((cat) => (
+                  {mainCategories.map((cat) => (
                     <Link
                       key={cat.id}
-                      to={cat.id === 'all' ? '/shop' : `/shop?category=${cat.id}`}
+                      to={cat.id === 'all' ? '/shop' : `/shop/category/${cat.id}`}
                       onClick={() => setMobileOpen(false)}
                       className="block rounded-md px-3 py-2 text-sm font-medium text-[#47544F] hover:bg-[#F2EDE3] hover:text-[#0B3B2E]"
                     >

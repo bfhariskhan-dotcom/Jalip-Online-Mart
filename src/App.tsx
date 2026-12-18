@@ -42,6 +42,7 @@ export default function App() {
                 <Route path="/home" element={<Navigate to="/" replace />} />
                 <Route path="/shop" element={<ShopPage />} />
                 <Route path="/shop/category/:categoryId" element={<ShopPage />} />
+                <Route path="/shop/category/:categoryId/:subcategoryId" element={<ShopPage />} />
                 <Route path="/products" element={<Navigate to="/shop" replace />} />
                 <Route path="/product" element={<Navigate to="/shop" replace />} />
                 <Route path="/product/:slug" element={<ProductDetailPage />} />

@@ -13,6 +13,7 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
+import {getDownloadURL, ref as storageRef, uploadBytes} from 'firebase/storage';
 import React, {createContext, useCallback, useContext, useEffect, useRef, useState} from 'react';
 import {
   CATEGORIES,
@@ -39,6 +40,7 @@ import {
   db,
   handleFirestoreError,
   OperationType,
+  storage,
   testFirestoreConnection,
 } from '../lib/firebase';
 
@@ -105,8 +107,20 @@ interface StoreContextValue {
   updateInquiryStatus: (id: string, status: InquiryStatus) => Promise<void>;
   deleteInquiry: (id: string) => Promise<void>;
 
+  uploadMedia: (file: File) => Promise<{url: string; mediaType: 'image' | 'video'}>;
   uploadImageToImgBB: (file: File) => Promise<string>;
 }
+
+const LEGACY_DUMMY_PRODUCT_IDS = new Set<string>([
+  'bc-01', 'bc-02', 'bc-03', 'bc-04', 'bc-05',
+  'cs-01', 'cs-02', 'cs-03', 'cs-04', 'cs-05',
+  'co-01', 'co-02', 'co-03', 'co-04', 'co-05',
+  'bb-01', 'bb-02', 'bb-03', 'bb-04', 'bb-05',
+  'hg-01', 'hg-02', 'hg-03', 'hg-04', 'hg-05',
+  'tl-01', 'tl-02', 'tl-03', 'tl-04', 'tl-05',
+  'gs-01', 'gs-02', 'gs-03', 'gs-04', 'gs-05',
+  'prod_1797520536370_ewnuwg',
+]);
 
 const StoreContext = createContext<StoreContextValue | undefined>(undefined);
 
@@ -222,15 +236,17 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
       ]);
 
       if (!prodSnap.empty) {
-        const list = prodSnap.docs.map((d) => {
-          const data = d.data() as Product;
-          return {
-            ...data,
-            id: d.id,
-            description: normalizeCitySpelling(data.description),
-            highlights: (data.highlights || []).map((h) => normalizeCitySpelling(h)),
-          };
-        });
+        const list = prodSnap.docs
+          .filter((d) => !LEGACY_DUMMY_PRODUCT_IDS.has(d.id))
+          .map((d) => {
+            const data = d.data() as Product;
+            return {
+              ...data,
+              id: d.id,
+              description: normalizeCitySpelling(data.description),
+              highlights: (data.highlights || []).map((h) => normalizeCitySpelling(h)),
+            };
+          });
         list.sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
         setProducts(list);
       } else {
@@ -386,34 +402,46 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
           srvSnap.empty ||
           !settingsSnap.exists();
 
-        if (!needsAny) return;
+        if (needsAny) {
+          const batch = writeBatch(db);
+          if (catSnap.empty) {
+            CATEGORIES.filter((c) => c.id !== 'all').forEach((c, idx) => {
+              batch.set(doc(db, 'categories', c.id), {...c, sortOrder: idx + 1});
+            });
+          }
+          if (slideSnap.empty) {
+            HERO_SLIDES.forEach((s, idx) => {
+              batch.set(doc(db, 'heroSlides', s.id), {...s, sortOrder: idx + 1});
+            });
+          }
+          if (testSnap.empty) {
+            TESTIMONIALS.forEach((t, idx) => {
+              batch.set(doc(db, 'testimonials', t.id), {...t, sortOrder: idx + 1});
+            });
+          }
+          if (srvSnap.empty) {
+            DEFAULT_SERVICES.forEach((s, idx) => {
+              batch.set(doc(db, 'services', s.id), {...s, sortOrder: idx + 1});
+            });
+          }
+          if (!settingsSnap.exists()) {
+            batch.set(doc(db, 'storeSettings', 'main'), DEFAULT_SETTINGS);
+          }
+          await batch.commit();
+        }
 
-        const batch = writeBatch(db);
-        if (catSnap.empty) {
-          CATEGORIES.filter((c) => c.id !== 'all').forEach((c, idx) => {
-            batch.set(doc(db, 'categories', c.id), {...c, sortOrder: idx + 1});
-          });
+        // Silently remove any legacy starter dummy product docs from Firestore once
+        const allProdSnap = await getDocs(collection(db, 'products'));
+        const dummyDocs = allProdSnap.docs.filter((d) => LEGACY_DUMMY_PRODUCT_IDS.has(d.id));
+        if (dummyDocs.length > 0) {
+          const delBatch = writeBatch(db);
+          dummyDocs.forEach((d) => delBatch.delete(d.ref));
+          await delBatch.commit();
         }
-        if (slideSnap.empty) {
-          HERO_SLIDES.forEach((s, idx) => {
-            batch.set(doc(db, 'heroSlides', s.id), {...s, sortOrder: idx + 1});
-          });
+
+        if (needsAny || dummyDocs.length > 0) {
+          await refreshStoreData();
         }
-        if (testSnap.empty) {
-          TESTIMONIALS.forEach((t, idx) => {
-            batch.set(doc(db, 'testimonials', t.id), {...t, sortOrder: idx + 1});
-          });
-        }
-        if (srvSnap.empty) {
-          DEFAULT_SERVICES.forEach((s, idx) => {
-            batch.set(doc(db, 'services', s.id), {...s, sortOrder: idx + 1});
-          });
-        }
-        if (!settingsSnap.exists()) {
-          batch.set(doc(db, 'storeSettings', 'main'), DEFAULT_SETTINGS);
-        }
-        await batch.commit();
-        await refreshStoreData();
       } catch (err) {
         console.warn('Silent Firestore initialization notice:', err);
       }
@@ -498,9 +526,14 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
       id: docId,
       slug: product.slug.trim() || docId,
       name: product.name.trim(),
+      subcategory: product.subcategory?.trim() || '',
+      subcategoryLabel: product.subcategoryLabel?.trim() || '',
       price: Number(product.price) || 0,
       sortOrder: product.sortOrder ?? products.length + 1,
     };
+    if (cleanData.compareAtPrice === undefined || Number.isNaN(cleanData.compareAtPrice)) {
+      delete cleanData.compareAtPrice;
+    }
     try {
       await setDoc(doc(db, 'products', docId), cleanData);
       await refreshStoreData();
@@ -518,8 +551,13 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
       id: docId,
       name: `${source.name} (Copy)`,
       slug: `${source.slug.replace(/-copy-[a-z0-9]+$/i, '')}-copy-${randSuffix}`,
+      subcategory: source.subcategory || '',
+      subcategoryLabel: source.subcategoryLabel || '',
       sortOrder: (source.sortOrder ?? products.length) + 1,
     };
+    if (copyData.compareAtPrice === undefined || Number.isNaN(copyData.compareAtPrice)) {
+      delete copyData.compareAtPrice;
+    }
     try {
       await setDoc(doc(db, 'products', docId), copyData);
       await refreshStoreData();
@@ -566,12 +604,14 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
     if (!isAdmin) throw new Error('Admin login required.');
     await ensureCollectionPopulated('categories');
     const docId = category.id.trim().replace(/[^a-zA-Z0-9_-]/g, '-') || makeDocId('cat');
+    const payload: CategoryMeta & {sortOrder?: number} = {
+      ...category,
+      id: docId,
+      parentId: category.parentId?.trim() || '',
+      sortOrder: category.sortOrder ?? categories.length,
+    };
     try {
-      await setDoc(doc(db, 'categories', docId), {
-        ...category,
-        id: docId,
-        sortOrder: category.sortOrder ?? categories.length,
-      });
+      await setDoc(doc(db, 'categories', docId), payload);
       await refreshStoreData();
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `categories/${docId}`);
@@ -741,42 +781,91 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
     }
   };
 
-  const uploadImageToImgBB = async (file: File): Promise<string> => {
-    if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) {
-      throw new Error('Admin authentication required for image upload.');
-    }
-    const token = await auth.currentUser.getIdToken();
-    const base64 = await fileToOptimizedBase64(file);
-
-    const response = await fetch('/api/upload-image', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        imageBase64: base64,
-        name: file.name.replace(/\.[^.]+$/, ''),
-      }),
-    });
-
-    const rawText = await response.text();
-    let json: {url?: string; error?: string} = {};
+  const uploadToFirebaseStorage = async (
+    file: File,
+    folder: 'images' | 'videos',
+  ): Promise<string> => {
+    const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const path = `store-media/${folder}/${Date.now()}_${cleanName}`;
+    const fileRef = storageRef(storage, path);
     try {
-      json = JSON.parse(rawText) as {url?: string; error?: string};
-    } catch {
-      if (rawText.trim().startsWith('<')) {
+      const snapshot = await uploadBytes(fileRef, file, {
+        contentType: file.type || (folder === 'videos' ? 'video/mp4' : 'image/jpeg'),
+      });
+      return await getDownloadURL(snapshot.ref);
+    } catch (err) {
+      const code = (err as {code?: string})?.code || '';
+      if (code.includes('unauthorized') || code.includes('permission')) {
         throw new Error(
-          'Upload API returned HTML instead of JSON. Ensure the Node server is running and IMGBB_API_KEY is configured in Secrets.',
+          'Firebase Storage permission denied. Enable Firebase Storage and apply the provided Storage Rules in Firebase Console.',
         );
       }
-      throw new Error('Unexpected response from image upload server.');
+      throw new Error(
+        err instanceof Error
+          ? `Media upload failed (${err.message}).`
+          : 'Media upload failed. Check Firebase Storage settings.',
+      );
+    }
+  };
+
+  const uploadMedia = async (file: File): Promise<{url: string; mediaType: 'image' | 'video'}> => {
+    if (!auth.currentUser || auth.currentUser.uid !== ADMIN_UID) {
+      throw new Error('Admin authentication required for media upload.');
     }
 
-    if (!response.ok || !json.url) {
-      throw new Error(json.error || 'Image upload failed.');
+    const isVideo = file.type.startsWith('video/');
+    const isImage = file.type.startsWith('image/');
+    if (!isVideo && !isImage) {
+      throw new Error('Please choose a valid image or video file.');
     }
-    return json.url;
+
+    if (isVideo) {
+      if (file.size > 60 * 1024 * 1024) {
+        throw new Error('Video file must be under 60 MB.');
+      }
+      const url = await uploadToFirebaseStorage(file, 'videos');
+      return {url, mediaType: 'video'};
+    }
+
+    if (file.size > 20 * 1024 * 1024) {
+      throw new Error('Image size must be under 20 MB.');
+    }
+
+    // Try server-side ImgBB proxy first if Node backend + IMGBB_API_KEY are configured
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const base64 = await fileToOptimizedBase64(file);
+
+      const response = await fetch('/api/upload-image', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          imageBase64: base64,
+          name: file.name.replace(/\.[^.]+$/, ''),
+        }),
+      });
+
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const json = (await response.json()) as {url?: string};
+        if (response.ok && json.url) {
+          return {url: json.url, mediaType: 'image'};
+        }
+      }
+    } catch {
+      // Static hosting (e.g., Hostinger) or unavailable /api proxy falls through seamlessly to Firebase Storage
+    }
+
+    const firebaseUrl = await uploadToFirebaseStorage(file, 'images');
+    return {url: firebaseUrl, mediaType: 'image'};
+  };
+
+  const uploadImageToImgBB = async (file: File): Promise<string> => {
+    const res = await uploadMedia(file);
+    return res.url;
   };
 
   return (
@@ -816,6 +905,7 @@ export function StoreProvider({children}: {children: React.ReactNode}) {
         fetchAdminInquiries,
         updateInquiryStatus,
         deleteInquiry,
+        uploadMedia,
         uploadImageToImgBB,
       }}
     >

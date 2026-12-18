@@ -14,6 +14,7 @@ import {CategoryId} from '../data/products';
 export function HomePage() {
   const {products, categories, settings} = useStore();
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('all');
+  const mainCategories = categories.filter((c) => !c.parentId);
 
   const visibleProducts =
     selectedCategory === 'all'
@@ -84,7 +85,7 @@ export function HomePage() {
             aria-label="Filter featured products by category"
             className="flex flex-wrap items-center gap-1.5 rounded-lg bg-[#EFEAE0] p-1.5"
           >
-            {categories.map((cat) => {
+            {mainCategories.map((cat) => {
               const active = selectedCategory === cat.id;
               return (
                 <button

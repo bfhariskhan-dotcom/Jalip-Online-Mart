@@ -1,6 +1,7 @@
 import {initializeApp} from 'firebase/app';
 import {getAuth} from 'firebase/auth';
 import {doc, getDocFromServer, getFirestore} from 'firebase/firestore';
+import {getStorage} from 'firebase/storage';
 
 export const ADMIN_UID = '5GNOYoFIQaRl2L5TnRDWHtSvYjR2';
 
@@ -17,6 +18,7 @@ export const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
 export const auth = getAuth(app);
+export const storage = getStorage(app);
 
 export enum OperationType {
   CREATE = 'create',

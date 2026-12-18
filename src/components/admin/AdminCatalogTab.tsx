@@ -1,7 +1,7 @@
-import {Copy, Edit3, Images, Loader2, Plus, Search, Star, Trash2, X} from 'lucide-react';
+import {Copy, Edit3, Film, Images, Loader2, Plus, Search, Star, Trash2, X} from 'lucide-react';
 import {ChangeEvent, FormEvent, useRef, useState} from 'react';
 import {useStore} from '../../context/StoreContext';
-import {CategoryMeta, formatPKR, Product} from '../../data/products';
+import {CategoryMeta, formatPKR, isVideoMedia, Product} from '../../data/products';
 import {ImageUploaderField} from './ImageUploaderField';
 
 function slugify(text: string): string {
@@ -18,6 +18,8 @@ const EMPTY_PRODUCT = (defaultCategory: string, defaultCategoryLabel: string): P
   name: '',
   category: defaultCategory,
   categoryLabel: defaultCategoryLabel,
+  subcategory: '',
+  subcategoryLabel: '',
   shopSource: 'Jalip Traders',
   price: 0,
   compareAtPrice: undefined,
@@ -54,7 +56,7 @@ export function AdminCatalogTab() {
     deleteAllProducts,
     saveCategory,
     deleteCategory,
-    uploadImageToImgBB,
+    uploadMedia,
   } = useStore();
 
   const [subTab, setSubTab] = useState<'products' | 'categories'>('products');
@@ -62,6 +64,8 @@ export function AdminCatalogTab() {
   const [catFilter, setCatFilter] = useState('all');
 
   const realCategories = categories.filter((c) => c.id !== 'all');
+  const mainCategories = realCategories.filter((c) => !c.parentId);
+  const subcategories = realCategories.filter((c) => Boolean(c.parentId));
 
   // Product Editor state
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -117,16 +121,22 @@ export function AdminCatalogTab() {
     if (!editingProduct) return;
 
     const cleanGallery = (editingProduct.gallery || [])
-      .map((g) => ({
-        src: g.src.trim(),
-        alt: g.alt?.trim() || editingProduct.name.trim(),
-        fallback: g.fallback?.trim() || g.src.trim(),
-      }))
+      .map((g) => {
+        const src = g.src.trim();
+        const mediaType: 'image' | 'video' =
+          g.mediaType || (isVideoMedia(src) ? 'video' : 'image');
+        return {
+          src,
+          alt: g.alt?.trim() || editingProduct.name.trim(),
+          fallback: g.fallback?.trim() || src,
+          mediaType,
+        };
+      })
       .filter((g) => g.src.length > 0);
 
     const primaryUrl = cleanGallery[0]?.src || editingProduct.image.trim();
     if (!editingProduct.name.trim() || !primaryUrl) {
-      setProdNotice('Product Name and at least one Image are required.');
+      setProdNotice('Product Name and at least one Photo or Video are required.');
       return;
     }
 
@@ -138,21 +148,30 @@ export function AdminCatalogTab() {
               src: primaryUrl,
               alt: editingProduct.name.trim(),
               fallback: primaryUrl,
+              mediaType: isVideoMedia(primaryUrl) ? ('video' as const) : ('image' as const),
             },
           ];
+
+    const coverItem =
+      finalGallery.find((g) => !isVideoMedia(g.src, g.mediaType)) || finalGallery[0];
 
     setSavingProduct(true);
     setProdNotice('');
     try {
-      const catObj = realCategories.find((c) => c.id === editingProduct.category);
+      const catObj = mainCategories.find((c) => c.id === editingProduct.category);
+      const subObj = editingProduct.subcategory
+        ? subcategories.find((s) => s.id === editingProduct.subcategory)
+        : undefined;
       const nextSlug = editingProduct.slug.trim() || slugify(editingProduct.name);
 
       await saveProduct({
         ...editingProduct,
         slug: nextSlug,
-        image: finalGallery[0].src,
-        fallbackImage: finalGallery[0].fallback || finalGallery[0].src,
+        image: coverItem.src,
+        fallbackImage: coverItem.fallback || coverItem.src,
         categoryLabel: catObj?.label || editingProduct.categoryLabel,
+        subcategory: subObj?.id || '',
+        subcategoryLabel: subObj?.label || '',
         gallery: finalGallery,
         shortDescription: editingProduct.shortDescription.trim(),
         description: editingProduct.description.trim(),
@@ -221,45 +240,52 @@ export function AdminCatalogTab() {
     }
   };
 
-  const handleMultiImgBBUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+  const handleMultiMediaUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const fileList = e.target.files;
     if (!fileList || fileList.length === 0 || !editingProduct) return;
 
-    const files = Array.from(fileList).filter(
-      (f) => f.type.startsWith('image/') && f.size <= 20 * 1024 * 1024,
-    );
+    const files = Array.from(fileList).filter((f) => {
+      if (f.type.startsWith('image/')) return f.size <= 20 * 1024 * 1024;
+      if (f.type.startsWith('video/')) return f.size <= 60 * 1024 * 1024;
+      return false;
+    });
     if (files.length === 0) {
-      setMultiUploadStatus('Please select valid image files under 20 MB each.');
+      setMultiUploadStatus(
+        'Please select valid images (max 20 MB) or videos (max 60 MB).',
+      );
       return;
     }
 
     setMultiUploading(true);
-    setMultiUploadStatus(`Uploading 1 of ${files.length} images to ImgBB...`);
+    setMultiUploadStatus(`Uploading 1 of ${files.length} files...`);
 
-    const uploadedUrls: string[] = [];
+    const uploadedItems: Array<{url: string; mediaType: 'image' | 'video'}> = [];
     const errors: string[] = [];
 
     for (let i = 0; i < files.length; i++) {
-      setMultiUploadStatus(`Uploading ${i + 1} of ${files.length} images to ImgBB...`);
+      setMultiUploadStatus(`Uploading ${i + 1} of ${files.length} files...`);
       try {
-        const url = await uploadImageToImgBB(files[i]);
-        uploadedUrls.push(url);
+        const result = await uploadMedia(files[i]);
+        uploadedItems.push(result);
       } catch (err) {
         errors.push(err instanceof Error ? err.message : `Failed ${files[i].name}`);
       }
     }
 
-    if (uploadedUrls.length > 0) {
+    if (uploadedItems.length > 0) {
       setEditingProduct((prev) => {
         if (!prev) return prev;
         const existing = (prev.gallery || []).filter((g) => g.src.trim().length > 0);
-        const appended = uploadedUrls.map((url) => ({
-          src: url,
-          alt: prev.name || 'Product photo',
-          fallback: url,
+        const appended = uploadedItems.map((item) => ({
+          src: item.url,
+          alt: prev.name || 'Product media',
+          fallback: item.url,
+          mediaType: item.mediaType,
         }));
         const nextGallery = [...existing, ...appended];
-        const firstSrc = nextGallery[0]?.src || prev.image;
+        const firstImage =
+          nextGallery.find((g) => !isVideoMedia(g.src, g.mediaType)) || nextGallery[0];
+        const firstSrc = firstImage?.src || prev.image;
 
         return {
           ...prev,
@@ -272,11 +298,11 @@ export function AdminCatalogTab() {
 
     if (errors.length > 0) {
       setMultiUploadStatus(
-        `Uploaded ${uploadedUrls.length}/${files.length}. Error: ${errors[0]}`,
+        `Uploaded ${uploadedItems.length}/${files.length}. Error: ${errors[0]}`,
       );
     } else {
       setMultiUploadStatus(
-        `Successfully uploaded ${uploadedUrls.length} ${uploadedUrls.length === 1 ? 'photo' : 'photos'} to ImgBB.`,
+        `Successfully uploaded ${uploadedItems.length} ${uploadedItems.length === 1 ? 'file' : 'files'}.`,
       );
     }
 
@@ -289,10 +315,23 @@ export function AdminCatalogTab() {
   const handleSaveCategory = async (e: FormEvent) => {
     e.preventDefault();
     if (!editingCategory) return;
-    if (!editingCategory.label.trim() || !editingCategory.image.trim()) {
-      setCatNotice('Category Label and Image are required.');
+    const isSub = Boolean(editingCategory.parentId);
+    if (!editingCategory.label.trim()) {
+      setCatNotice('Category Label is required.');
       return;
     }
+    if (!isSub && !editingCategory.image.trim()) {
+      setCatNotice('Main Category requires a Category Image.');
+      return;
+    }
+
+    const parentCat = isSub
+      ? mainCategories.find((c) => c.id === editingCategory.parentId)
+      : undefined;
+    const resolvedImage =
+      editingCategory.image.trim() ||
+      parentCat?.image ||
+      '/src/assets/images/hero_jalip_boutique_1797154200970.jpg';
 
     setSavingCategory(true);
     setCatNotice('');
@@ -301,10 +340,12 @@ export function AdminCatalogTab() {
       await saveCategory({
         ...editingCategory,
         id: catId,
-        fallbackImage: editingCategory.fallbackImage || editingCategory.image.trim(),
+        image: resolvedImage,
+        fallbackImage: editingCategory.fallbackImage || resolvedImage,
+        parentId: editingCategory.parentId || '',
       });
       setEditingCategory(null);
-      setCatNotice('Category saved to Firestore.');
+      setCatNotice(isSub ? 'Subcategory saved to Firestore.' : 'Category saved to Firestore.');
     } catch (err) {
       setCatNotice(err instanceof Error ? err.message : 'Failed to save category.');
     } finally {
@@ -393,8 +434,8 @@ export function AdminCatalogTab() {
               onClick={() =>
                 openProductEditor(
                   EMPTY_PRODUCT(
-                    realCategories[0]?.id || 'beauty-creams',
-                    realCategories[0]?.label || 'Beauty & Creams',
+                    mainCategories[0]?.id || 'beauty-creams',
+                    mainCategories[0]?.label || 'Beauty & Creams',
                   ),
                 )
               }
@@ -482,25 +523,56 @@ export function AdminCatalogTab() {
 
                 <div>
                   <label className="block text-xs font-semibold text-[#141A18] mb-1">
-                    Category *
+                    Main Category *
                   </label>
                   <select
                     value={editingProduct.category}
                     onChange={(e) => {
-                      const found = realCategories.find((c) => c.id === e.target.value);
+                      const found = mainCategories.find((c) => c.id === e.target.value);
                       setEditingProduct({
                         ...editingProduct,
                         category: e.target.value,
                         categoryLabel: found?.label || e.target.value,
+                        subcategory: '',
+                        subcategoryLabel: '',
                       });
                     }}
                     className="w-full rounded-md border border-[#0B3B2E]/20 bg-[#FAF8F4] px-3 py-2 text-xs focus:border-[#0B3B2E] focus:bg-white focus:outline-none"
                   >
-                    {realCategories.map((c) => (
+                    {mainCategories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.label}
                       </option>
                     ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#141A18] mb-1">
+                    Subcategory (Optional)
+                  </label>
+                  <select
+                    value={editingProduct.subcategory || ''}
+                    onChange={(e) => {
+                      const subObj = subcategories.find(
+                        (s) => s.id === e.target.value && s.parentId === editingProduct.category,
+                      );
+                      setEditingProduct({
+                        ...editingProduct,
+                        subcategory: subObj?.id || '',
+                        subcategoryLabel: subObj?.label || '',
+                      });
+                    }}
+                    className="w-full rounded-md border border-[#0B3B2E]/20 bg-[#FAF8F4] px-3 py-2 text-xs focus:border-[#0B3B2E] focus:bg-white focus:outline-none"
+                  >
+                    <option value="">None (Main Category Only)</option>
+                    {subcategories
+                      .filter((s) => s.parentId === editingProduct.category)
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.label}
+                        </option>
+                      ))}
                   </select>
                 </div>
 
@@ -605,16 +677,16 @@ export function AdminCatalogTab() {
                 </div>
               </div>
 
-              {/* Unified Product Photos & Multi-Image Gallery */}
+              {/* Unified Product Photos, Videos & Gallery */}
               <div className="rounded-md border border-[#0B3B2E]/15 bg-[#FAF8F4] p-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <span className="text-xs font-bold text-[#141A18]">
-                      Product Images / Gallery *
+                      Product Photos &amp; Videos / Gallery *
                     </span>
                     <p className="text-[11px] text-[#55615C]">
-                      Upload one or multiple photos together into the product gallery. The first
-                      photo automatically appears on product cards.
+                      Upload one or multiple photos &amp; product videos together. The first photo
+                      automatically appears on store cards.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -622,8 +694,8 @@ export function AdminCatalogTab() {
                       ref={multiFileRef}
                       type="file"
                       multiple
-                      accept="image/*"
-                      onChange={handleMultiImgBBUpload}
+                      accept="image/*,video/*"
+                      onChange={handleMultiMediaUpload}
                       className="hidden"
                     />
                     <button
@@ -640,7 +712,7 @@ export function AdminCatalogTab() {
                       ) : (
                         <>
                           <Images className="h-3.5 w-3.5 text-[#D4A84B]" />
-                          <span>Upload Images (ImgBB)</span>
+                          <span>Upload Photos / Videos</span>
                         </>
                       )}
                     </button>
@@ -661,7 +733,7 @@ export function AdminCatalogTab() {
                       }
                       className="rounded-md border border-[#0B3B2E]/20 bg-white px-3 py-2 text-xs font-semibold text-[#0B3B2E] hover:bg-[#F2EDE3] cursor-pointer"
                     >
-                      + Paste Image URL
+                      + Paste Media URL
                     </button>
                   </div>
                 </div>
@@ -682,96 +754,126 @@ export function AdminCatalogTab() {
 
                 {editingProduct.gallery.length === 0 ? (
                   <div className="rounded-md border border-dashed border-[#0B3B2E]/25 bg-white/70 p-6 text-center text-xs text-[#55615C]">
-                    No images added yet. Click <strong>Upload Images (ImgBB)</strong> to select one
-                    or more photos at once.
+                    No photos or videos added yet. Click <strong>Upload Photos / Videos</strong> to
+                    select multiple photos and product clips at once.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {editingProduct.gallery.map((media, idx) => (
-                      <div
-                        key={idx}
-                        className="flex flex-col gap-2.5 rounded-md border border-[#0B3B2E]/15 bg-white p-3"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[11px] font-bold text-[#141A18]">
-                              Photo #{idx + 1}
-                            </span>
-                            {idx === 0 && (
-                              <span className="rounded bg-[#0B3B2E] px-1.5 py-0.5 text-[10px] font-semibold text-[#FAF8F4]">
-                                Cover
+                    {editingProduct.gallery.map((media, idx) => {
+                      const itemIsVideo = isVideoMedia(media.src, media.mediaType);
+                      return (
+                        <div
+                          key={idx}
+                          className="flex flex-col gap-2.5 rounded-md border border-[#0B3B2E]/15 bg-white p-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[11px] font-bold text-[#141A18]">
+                                {itemIsVideo ? `Video #${idx + 1}` : `Photo #${idx + 1}`}
                               </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-2">
-                            {idx > 0 && (
+                              {itemIsVideo && (
+                                <span className="inline-flex items-center gap-1 rounded bg-[#B8862D]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#8F651C]">
+                                  <Film className="h-2.5 w-2.5" />
+                                  Video
+                                </span>
+                              )}
+                              {idx === 0 && !itemIsVideo && (
+                                <span className="rounded bg-[#0B3B2E] px-1.5 py-0.5 text-[10px] font-semibold text-[#FAF8F4]">
+                                  Cover
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {idx > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = [...editingProduct.gallery];
+                                    const [picked] = next.splice(idx, 1);
+                                    next.unshift(picked);
+                                    const cover =
+                                      next.find((g) => !isVideoMedia(g.src, g.mediaType)) || next[0];
+                                    setEditingProduct({
+                                      ...editingProduct,
+                                      image: cover?.src || '',
+                                      gallery: next,
+                                    });
+                                  }}
+                                  className="text-[11px] font-semibold text-[#0B3B2E] hover:text-[#B8862D] cursor-pointer"
+                                >
+                                  Make #1
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => {
-                                  const next = [...editingProduct.gallery];
-                                  const [picked] = next.splice(idx, 1);
-                                  next.unshift(picked);
+                                  const next = editingProduct.gallery.filter((_, i) => i !== idx);
+                                  const cover =
+                                    next.find((g) => !isVideoMedia(g.src, g.mediaType)) || next[0];
                                   setEditingProduct({
                                     ...editingProduct,
-                                    image: next[0]?.src || '',
+                                    image: cover?.src || '',
                                     gallery: next,
                                   });
                                 }}
-                                className="text-[11px] font-semibold text-[#0B3B2E] hover:text-[#B8862D] cursor-pointer"
+                                className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
                               >
-                                Make #1
+                                Remove
                               </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const next = editingProduct.gallery.filter((_, i) => i !== idx);
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3">
+                            <div className="h-16 w-20 shrink-0 overflow-hidden rounded border border-[#0B3B2E]/15 bg-[#F2EDE3]">
+                              {media.src ? (
+                                itemIsVideo ? (
+                                  <video
+                                    src={media.src}
+                                    muted
+                                    playsInline
+                                    preload="metadata"
+                                    className="h-full w-full object-cover bg-black"
+                                  />
+                                ) : (
+                                  <img
+                                    src={media.src}
+                                    alt={media.alt || editingProduct.name}
+                                    referrerPolicy="no-referrer"
+                                    className="h-full w-full object-cover"
+                                  />
+                                )
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center text-[10px] text-[#78847F]">
+                                  Preview
+                                </div>
+                              )}
+                            </div>
+                            <input
+                              type="text"
+                              value={media.src}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                const next = [...editingProduct.gallery];
+                                next[idx] = {
+                                  ...media,
+                                  src: val,
+                                  mediaType: isVideoMedia(val) ? 'video' : 'image',
+                                };
+                                const cover =
+                                  next.find((g) => !isVideoMedia(g.src, g.mediaType)) || next[0];
                                 setEditingProduct({
                                   ...editingProduct,
-                                  image: next[0]?.src || '',
+                                  image: cover?.src || val,
                                   gallery: next,
                                 });
                               }}
-                              className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
-                            >
-                              Remove
-                            </button>
+                              placeholder="https://... photo or video link"
+                              className="flex-1 min-w-0 rounded border border-[#0B3B2E]/20 bg-[#FAF8F4] px-2.5 py-2 text-xs text-[#141A18] focus:border-[#0B3B2E] focus:bg-white focus:outline-none"
+                            />
                           </div>
                         </div>
-
-                        <div className="flex items-center gap-3">
-                          <div className="h-16 w-20 shrink-0 overflow-hidden rounded border border-[#0B3B2E]/15 bg-[#F2EDE3]">
-                            {media.src ? (
-                              <img
-                                src={media.src}
-                                alt={media.alt || editingProduct.name}
-                                referrerPolicy="no-referrer"
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <div className="flex h-full w-full items-center justify-center text-[10px] text-[#78847F]">
-                                Preview
-                              </div>
-                            )}
-                          </div>
-                          <input
-                            type="text"
-                            value={media.src}
-                            onChange={(e) => {
-                              const next = [...editingProduct.gallery];
-                              next[idx] = {...media, src: e.target.value};
-                              setEditingProduct({
-                                ...editingProduct,
-                                image: idx === 0 ? e.target.value : editingProduct.image,
-                                gallery: next,
-                              });
-                            }}
-                            placeholder="https://... or uploaded ImgBB link"
-                            className="flex-1 min-w-0 rounded border border-[#0B3B2E]/20 bg-[#FAF8F4] px-2.5 py-2 text-xs text-[#141A18] focus:border-[#0B3B2E] focus:bg-white focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -1016,7 +1118,7 @@ export function AdminCatalogTab() {
               className="rounded-md border border-[#0B3B2E]/20 bg-white px-3 py-2 text-xs font-semibold text-[#141A18] focus:border-[#0B3B2E] focus:outline-none cursor-pointer"
             >
               <option value="all">All Categories</option>
-              {realCategories.map((c) => (
+              {mainCategories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.label}
                 </option>
@@ -1031,23 +1133,35 @@ export function AdminCatalogTab() {
                 key={product.id}
                 className="flex items-center gap-3.5 rounded-lg border border-[#0B3B2E]/12 bg-white p-3.5"
               >
-                <img
-                  src={product.image}
-                  alt={product.name}
-                  referrerPolicy="no-referrer"
-                  onError={(e) => {
-                    if (product.fallbackImage && e.currentTarget.src !== product.fallbackImage) {
-                      e.currentTarget.src = product.fallbackImage;
-                    }
-                  }}
-                  className="h-16 w-20 shrink-0 rounded object-cover bg-[#F2EDE3]"
-                />
+                {isVideoMedia(product.image) ? (
+                  <video
+                    src={product.image}
+                    muted
+                    playsInline
+                    preload="metadata"
+                    className="h-16 w-20 shrink-0 rounded object-cover bg-black"
+                  />
+                ) : (
+                  <img
+                    src={product.image}
+                    alt={product.name}
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      if (product.fallbackImage && e.currentTarget.src !== product.fallbackImage) {
+                        e.currentTarget.src = product.fallbackImage;
+                      }
+                    }}
+                    className="h-16 w-20 shrink-0 rounded object-cover bg-[#F2EDE3]"
+                  />
+                )}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#B8862D]">
-                      {product.categoryLabel}
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#B8862D] truncate">
+                      {product.subcategoryLabel
+                        ? `${product.categoryLabel} · ${product.subcategoryLabel}`
+                        : product.categoryLabel}
                     </span>
-                    {product.featured && <Star className="h-3 w-3 fill-[#D4A84B] text-[#D4A84B]" />}
+                    {product.featured && <Star className="h-3 w-3 shrink-0 fill-[#D4A84B] text-[#D4A84B]" />}
                   </div>
                   <p className="text-sm font-semibold text-[#141A18] truncate">{product.name}</p>
                   <p className="text-xs font-sans font-bold tabular-nums text-[#0B3B2E]">
@@ -1138,7 +1252,11 @@ export function AdminCatalogTab() {
             >
               <div className="flex items-center justify-between border-b border-[#0B3B2E]/10 pb-3">
                 <h3 className="text-base font-bold text-[#141A18]">
-                  {editingCategory.id ? `Edit Category: ${editingCategory.label}` : 'Add Category'}
+                  {editingCategory.id
+                    ? `Edit ${editingCategory.parentId ? 'Subcategory' : 'Category'}: ${editingCategory.label}`
+                    : editingCategory.parentId
+                      ? 'Add Subcategory'
+                      : 'Add Main Category'}
                 </h3>
                 <button
                   type="button"
@@ -1149,10 +1267,32 @@ export function AdminCatalogTab() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                   <label className="block text-xs font-semibold text-[#141A18] mb-1">
-                    Category Label *
+                    Parent Category (Optional)
+                  </label>
+                  <select
+                    value={editingCategory.parentId || ''}
+                    onChange={(e) =>
+                      setEditingCategory({...editingCategory, parentId: e.target.value})
+                    }
+                    className="w-full rounded-md border border-[#0B3B2E]/20 bg-[#FAF8F4] px-3 py-2 text-xs"
+                  >
+                    <option value="">None (Main Category)</option>
+                    {mainCategories
+                      .filter((mc) => mc.id !== editingCategory.id)
+                      .map((mc) => (
+                        <option key={mc.id} value={mc.id}>
+                          {mc.label}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#141A18] mb-1">
+                    {editingCategory.parentId ? 'Subcategory Name *' : 'Category Label *'}
                   </label>
                   <input
                     type="text"
@@ -1170,7 +1310,7 @@ export function AdminCatalogTab() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#141A18] mb-1">
-                    Category ID / Slug *
+                    ID / Slug *
                   </label>
                   <input
                     type="text"
@@ -1198,20 +1338,23 @@ export function AdminCatalogTab() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#141A18] mb-1">Summary *</label>
+                <label className="block text-xs font-semibold text-[#141A18] mb-1">
+                  {editingCategory.parentId ? 'Summary (Optional)' : 'Summary *'}
+                </label>
                 <input
                   type="text"
-                  required
+                  required={!editingCategory.parentId}
                   value={editingCategory.summary}
                   onChange={(e) =>
                     setEditingCategory({...editingCategory, summary: e.target.value})
                   }
+                  placeholder="Short description shown on category page"
                   className="w-full rounded-md border border-[#0B3B2E]/20 bg-[#FAF8F4] px-3 py-2 text-xs"
                 />
               </div>
 
               <ImageUploaderField
-                label="Category Image *"
+                label={editingCategory.parentId ? 'Subcategory Image (Optional)' : 'Category Image *'}
                 value={editingCategory.image}
                 onChange={(url) => setEditingCategory({...editingCategory, image: url})}
               />
@@ -1235,50 +1378,129 @@ export function AdminCatalogTab() {
             </form>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {realCategories.map((cat) => (
-              <div
-                key={cat.id}
-                className="flex items-center gap-3 rounded-lg border border-[#0B3B2E]/12 bg-white p-3.5"
-              >
-                <img
-                  src={cat.image}
-                  alt={cat.label}
-                  referrerPolicy="no-referrer"
-                  className="h-14 w-16 shrink-0 rounded object-cover bg-[#F2EDE3]"
-                />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-bold text-[#141A18] truncate">{cat.label}</p>
-                  <p className="text-[11px] text-[#55615C] line-clamp-1">{cat.summary}</p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setEditingCategory(cat)}
-                    className="rounded border border-[#0B3B2E]/20 p-1.5 text-[#0B3B2E] hover:bg-[#F2EDE3] cursor-pointer"
-                  >
-                    <Edit3 className="h-3.5 w-3.5" />
-                  </button>
-                  {confirmDeleteCat === cat.id ? (
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteCategory(cat.id)}
-                      className="rounded bg-red-600 px-2 py-1 text-[11px] font-semibold text-white cursor-pointer"
-                    >
-                      Delete?
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteCat(cat.id)}
-                      className="rounded border border-red-200 p-1.5 text-red-600 hover:bg-red-50 cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {mainCategories.map((cat) => {
+              const childSubs = subcategories.filter((s) => s.parentId === cat.id);
+              return (
+                <div
+                  key={cat.id}
+                  className="rounded-lg border border-[#0B3B2E]/15 bg-white p-4 space-y-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={cat.image}
+                      alt={cat.label}
+                      referrerPolicy="no-referrer"
+                      className="h-14 w-16 shrink-0 rounded object-cover bg-[#F2EDE3]"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-bold text-[#141A18] truncate">{cat.label}</p>
+                      <p className="text-[11px] text-[#55615C] line-clamp-1">{cat.summary}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingCategory({
+                            ...EMPTY_CATEGORY,
+                            parentId: cat.id,
+                            sortOrder: childSubs.length + 1,
+                          });
+                          setCatNotice('');
+                          window.scrollTo({top: 0, behavior: 'smooth'});
+                        }}
+                        className="inline-flex items-center gap-1 rounded border border-[#B8862D]/45 bg-[#FAF8F4] px-2 py-1 text-[11px] font-semibold text-[#8F651C] hover:bg-[#F2EDE3] cursor-pointer"
+                      >
+                        <Plus className="h-3 w-3" />
+                        <span>Subcategory</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingCategory(cat);
+                          window.scrollTo({top: 0, behavior: 'smooth'});
+                        }}
+                        className="rounded border border-[#0B3B2E]/20 p-1.5 text-[#0B3B2E] hover:bg-[#F2EDE3] cursor-pointer"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                      {confirmDeleteCat === cat.id ? (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCategory(cat.id)}
+                          className="rounded bg-red-600 px-2 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                        >
+                          Delete?
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteCat(cat.id)}
+                          className="rounded border border-red-200 p-1.5 text-red-600 hover:bg-red-50 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Child Subcategories */}
+                  {childSubs.length > 0 && (
+                    <div className="border-t border-[#0B3B2E]/10 pt-2.5 pl-3 space-y-1.5">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#55615C]">
+                        Subcategories ({childSubs.length})
+                      </p>
+                      <div className="space-y-1.5">
+                        {childSubs.map((sub) => (
+                          <div
+                            key={sub.id}
+                            className="flex items-center justify-between gap-2 rounded border border-[#0B3B2E]/10 bg-[#FAF8F4] px-2.5 py-1.5"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-[#141A18] truncate">
+                                {sub.label}
+                              </p>
+                              {sub.summary && (
+                                <p className="text-[10px] text-[#55615C] truncate">{sub.summary}</p>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingCategory(sub);
+                                  window.scrollTo({top: 0, behavior: 'smooth'});
+                                }}
+                                className="rounded border border-[#0B3B2E]/20 bg-white p-1 text-[#0B3B2E] hover:bg-[#F2EDE3] cursor-pointer"
+                              >
+                                <Edit3 className="h-3 w-3" />
+                              </button>
+                              {confirmDeleteCat === sub.id ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteCategory(sub.id)}
+                                  className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-semibold text-white cursor-pointer"
+                                >
+                                  Delete?
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteCat(sub.id)}
+                                  className="rounded border border-red-200 bg-white p-1 text-red-600 hover:bg-red-50 cursor-pointer"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
